@@ -157,10 +157,22 @@ def login_user(header):
     return False
 
 
+def client_ip(request: Request):
+    """Who is asking. Behind a proxy on this machine (nginx), everyone arrives from 127.0.0.1: use the
+    address the proxy saw (X-Real-IP, or the last X-Forwarded-For entry, which the proxy itself added),
+    so one person's wrong logins don't lock everybody out."""
+    peer = request.client.host if request.client else "?"
+    if peer in ("127.0.0.1", "::1"):
+        real = request.headers.get("x-real-ip", "").strip() or request.headers.get("x-forwarded-for", "").split(",")[-1].strip()
+        if real and len(real) <= 45:
+            return real
+    return peer
+
+
 @app.middleware("http")
 async def require_login(request: Request, call_next):
     CFG.reload()
-    ip = request.client.host if request.client else "?"
+    ip = client_ip(request)
     now = time.time()
     _fails[ip] = [t for t in _fails[ip] if now - t < 600]
     if len(_fails[ip]) >= 10:
