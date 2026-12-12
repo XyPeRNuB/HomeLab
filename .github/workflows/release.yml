@@ -21,21 +21,38 @@ jobs:
       - uses: actions/upload-artifact@v4
         with: { name: server, path: "homelab-*.tar.gz" }
 
-  desktop:
+  # each platform's apps are built on that platform (no Wine)
+  desktop-linux:
     runs-on: ubuntu-latest
-    container: electronuserland/builder:wine
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - name: Tools for the .pacman package
+        run: sudo apt-get update -q && sudo apt-get install -y -q libarchive-tools
       - working-directory: clients/desktop
-        run: npm install --no-audit --no-fund && npx electron-builder --win --linux --x64 --publish never
+        run: npm install --no-audit --no-fund && npx electron-builder --linux --x64 --publish never
       - uses: actions/upload-artifact@v4
         with:
-          name: desktop
+          name: desktop-linux
           path: |
-            clients/desktop/dist/*.exe
             clients/desktop/dist/*.AppImage
             clients/desktop/dist/*.pacman
             clients/desktop/dist/*.deb
+
+  desktop-windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: "22" }
+      - working-directory: clients/desktop
+        shell: bash
+        run: npm install --no-audit --no-fund && npx electron-builder --win --x64 --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-windows
+          path: clients/desktop/dist/*.exe
 
   android:
     runs-on: ubuntu-latest
@@ -65,7 +82,7 @@ jobs:
         with: { name: android, path: "HomeLab-*.apk" }
 
   publish:
-    needs: [server, desktop, android]
+    needs: [server, desktop-linux, desktop-windows, android]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
