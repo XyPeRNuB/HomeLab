@@ -1307,10 +1307,19 @@ def store_tools():
     return out
 
 
+_pkg_lock = threading.Lock()  # one package manager run at a time (apt, pacman… lock themselves)
+
+
 def tool_job(job, t, action):
     job_log(job, {"install": "Installing", "update": "Updating", "remove": "Removing"}[action] + f" {t['name']}")
     cmd = [*([] if os.environ.get("HOMELAB_DEV_NO_SUDO") else ["sudo", "-n"]), HELPER, "tool", action, t["id"]]
-    code = run_streaming(job, cmd, timeout=3600)
+    if not _pkg_lock.acquire(blocking=False):
+        job_log(job, "Waiting for another install to finish…")
+        _pkg_lock.acquire()
+    try:
+        code = run_streaming(job, cmd, timeout=3600)
+    finally:
+        _pkg_lock.release()
     _tool_versions.clear()
     if code:
         raise RuntimeError("see the messages above" if code != 124 else "it took too long")

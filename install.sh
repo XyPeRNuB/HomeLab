@@ -246,7 +246,16 @@ case "$ID_ALL" in
 esac
 DISTRO="${PRETTY_NAME:-$ID}"
 
-pkg_install() { # pkg_install name...   (only errors are shown)
+pkg_install() { # pkg_install name...   (only errors are shown; a flaky mirror gets two more tries)
+  local try
+  for try in 1 2 3; do
+    pkg_install_once "$@" && return 0
+    [ "$try" -lt 3 ] && { warn "Package install didn't work (try $try of 3); trying again…"; sleep 5; }
+  done
+  return 1
+}
+
+pkg_install_once() {
   case "$FAMILY" in
     arch)   pacman -Sy --needed --noconfirm "$@" >/dev/null ;;
     debian) DEBIAN_FRONTEND=noninteractive apt-get install -y -qq "$@" >/dev/null ;;

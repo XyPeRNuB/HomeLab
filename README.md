@@ -105,14 +105,24 @@ installable as a web app.
 
 <table>
 <tr>
-<td><img src="docs/screenshots/store.png" alt="App Store"></td>
-<td><img src="docs/screenshots/app.png" alt="An app's page"></td>
+<td width="50%"><img src="docs/screenshots/store.png" alt="App Store"><br><b>App Store</b> · 70 apps, each with its own logo, by category and searchable</td>
+<td width="50%"><img src="docs/screenshots/install.png" alt="Installing an app"><br><b>Install</b> · pick a version, choose your own username and password</td>
 </tr>
 <tr>
-<td><img src="docs/screenshots/network.png" alt="Network page"></td>
-<td><img src="docs/screenshots/actions.png" alt="Services and power"></td>
+<td width="50%"><img src="docs/screenshots/app.png" alt="An app's page"><br><b>App page</b> · live CPU and RAM, its login with Copy buttons, Open, Restart, Stop</td>
+<td width="50%"><img src="docs/screenshots/store-tools.png" alt="Media tools"><br><b>Media tools</b> · FFmpeg, yt-dlp, MediaInfo and more, installed with your package manager</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/network.png" alt="Network"><br><b>Network</b> · live speed, today, this month and since install, 30-day chart</td>
+<td width="50%"><img src="docs/screenshots/actions.png" alt="Actions"><br><b>Actions</b> · every service: start, stop, restart, start at boot; tasks and power</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/search.png" alt="Search"><br><b>Ctrl+K</b> · jump to any page, app or action</td>
+<td width="50%"><img src="docs/screenshots/installer.png" alt="Installer"><br><b>Installer</b> · its own screen: steps, questions, a summary card</td>
 </tr>
 </table>
+
+<p align="center"><img src="docs/screenshots/phone.png" alt="Home Lab on a phone" width="760"><br><sub>On a phone: the overview, your apps, and an installed app with its login</sub></p>
 
 ## App Store
 

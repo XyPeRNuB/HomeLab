@@ -46,7 +46,9 @@ PKG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.+_-]{0,80}$")
 BIN_DEST_RE = re.compile(r"^/usr/local/bin/[a-z0-9][a-z0-9._-]{0,40}$")
 # Arch keeps Perl tools such as exiftool in vendor_perl (its login shells add it to PATH)
 TOOL_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/bin/vendor_perl:/usr/bin/site_perl"
-TOOL_ENV = {"PATH": TOOL_PATH, "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", "DEBIAN_FRONTEND": "noninteractive", "HOME": "/root"}
+TOOL_ENV = {"PATH": TOOL_PATH, "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", "DEBIAN_FRONTEND": "noninteractive", "HOME": "/root",
+            "ZYPP_LOCK_TIMEOUT": "600"}  # wait for the system's own updates instead of failing
+APT = ["apt-get", "-q", "-o", "DPkg::Lock::Timeout=600"]
 FORBIDDEN_DATA = {"/", "/bin", "/boot", "/dev", "/etc", "/home", "/lib", "/lib64", "/opt", "/proc", "/root", "/run",
                   "/sbin", "/sys", "/tmp", "/usr", "/var", "/var/lib", "/var/lib/homelab", "/srv", "/mnt", "/media"}
 
@@ -428,7 +430,7 @@ def pkg_prepare(fam, info):
     """Fresh package lists; on RHEL-likes, EPEL (where FFmpeg and most media tools live)."""
     if fam == "debian":
         print("Updating the package lists…")
-        sh(["apt-get", "-q", "update"])
+        sh([*APT, "update"])
     elif fam == "suse":
         sh(["zypper", "-n", "-q", "refresh"], check=False)
     elif fam == "rhel" and not pkg_installed(fam, "epel-release"):
@@ -550,7 +552,7 @@ def cmd_tool(args):
                 fail(f"{' / '.join(cands)} isn't in this system's package repositories")
             print(f"Installing the package {p} …")
             if fam == "debian":
-                sh(["apt-get", "-q", "-y", "--no-install-recommends", "install", p])
+                sh([*APT, "-y", "--no-install-recommends", "install", p])
             elif fam == "arch":
                 if sh(["pacman", "-S", "--needed", "--noconfirm", p], check=False):
                     fail("pacman couldn't install it; if the package lists are old, update the system first (sudo pacman -Syu) and try again")
@@ -577,7 +579,7 @@ def cmd_tool(args):
             refuse("bad package name")
         pkg_prepare(fam, info)
         if fam == "debian":
-            sh(["apt-get", "-q", "-y", "--only-upgrade", "install", p])
+            sh([*APT, "-y", "--only-upgrade", "install", p])
         elif fam == "arch":
             refuse("On Arch, packages update together with the system: run sudo pacman -Syu")
         elif fam in ("fedora", "rhel"):
@@ -602,7 +604,7 @@ def cmd_tool(args):
                 extra = sorted({m for m in re.findall(r"^Remv (\S+)", out, re.M)} - {p})
                 if extra:
                     refuse(f"Removing {p} would also remove {', '.join(extra)}, so it was left installed")
-                sh(["apt-get", "-q", "-y", "remove", p])
+                sh([*APT, "-y", "remove", p])
             elif fam == "arch":
                 m = re.search(r"^Required By\s*:\s*(.+)$", q(["pacman", "-Qi", p])[1], re.M)
                 if m and m.group(1).strip() != "None":

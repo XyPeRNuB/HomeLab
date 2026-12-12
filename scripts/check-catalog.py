@@ -110,13 +110,28 @@ def structure(apps):
     return errors
 
 
+# a registry saying "slow down" (Docker Hub limits anonymous requests, shared CI machines hit it) isn't a broken image
+BUSY = ("toomanyrequests", "too many requests", "rate limit", "429", "timeout", "i/o timeout", "connection reset", "503", "502")
+
+
 def inspect(a):
-    """Image config for linux/amd64 straight from the registry (no pull)."""
+    """Image config for linux/amd64 straight from the registry (no pull). Retries when the registry is busy."""
+    import time
     img = a["image"]
     fmt = '{{json .Image}}'
-    r = subprocess.run(["docker", "buildx", "imagetools", "inspect", "--format", fmt, img], capture_output=True, text=True, timeout=180)
-    if r.returncode:
-        return a, None, (r.stderr.strip().splitlines() or ["inspect failed"])[-1]
+    for attempt in range(4):
+        try:
+            r = subprocess.run(["docker", "buildx", "imagetools", "inspect", "--format", fmt, img], capture_output=True, text=True, timeout=180)
+        except subprocess.TimeoutExpired:
+            r = subprocess.CompletedProcess([], 1, "", "timeout")
+        if not r.returncode:
+            break
+        msg = (r.stderr.strip().splitlines() or ["inspect failed"])[-1]
+        if not any(b in msg.lower() for b in BUSY):
+            return a, None, msg
+        time.sleep(15 * (attempt + 1))
+    else:
+        return a, None, f"BUSY {msg}"
     data = json.loads(r.stdout or "null")
     if isinstance(data, dict) and "linux/amd64" in data:
         data = data["linux/amd64"]
@@ -127,8 +142,11 @@ def inspect(a):
 
 def images(apps):
     errors, warnings = [], []
-    with ThreadPoolExecutor(8) as pool:
+    with ThreadPoolExecutor(4) as pool:
         for a, cfg, err in pool.map(inspect, apps):
+            if err and err.startswith("BUSY "):
+                warnings.append(f"{a['id']}: the registry was busy, not checked this time ({err[5:]})")
+                continue
             if err:
                 errors.append(f"{a['id']}: {a['image']}: {err}")
                 continue
