@@ -1,0 +1,76 @@
+name: Release
+
+# Push a tag like v1.0.1 to build everything and publish a GitHub Release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version in the tag matches the code
+        run: |
+          code="$(sed -n 's/^VERSION = "\(.*\)"/\1/p' server/main.py)"
+          [ "v$code" = "${GITHUB_REF_NAME}" ] || { echo "server/main.py says $code, tag is ${GITHUB_REF_NAME}"; exit 1; }
+      - run: git archive --format=tar.gz --prefix="homelab-${GITHUB_REF_NAME#v}/" -o "homelab-${GITHUB_REF_NAME#v}.tar.gz" HEAD
+      - uses: actions/upload-artifact@v4
+        with: { name: server, path: "homelab-*.tar.gz" }
+
+  desktop:
+    runs-on: ubuntu-latest
+    container: electronuserland/builder:wine
+    steps:
+      - uses: actions/checkout@v4
+      - working-directory: clients/desktop
+        run: npm install --no-audit --no-fund && npx electron-builder --win --linux --x64 --publish never
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop
+          path: |
+            clients/desktop/dist/*.exe
+            clients/desktop/dist/*.AppImage
+            clients/desktop/dist/*.pacman
+            clients/desktop/dist/*.deb
+
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - name: Build (signed if the HOMELAB_KEYSTORE_BASE64 secret is set, otherwise a debug build)
+        working-directory: clients/android
+        env:
+          KEYSTORE_B64: ${{ secrets.HOMELAB_KEYSTORE_BASE64 }}
+          HOMELAB_KEYSTORE_PASSWORD: ${{ secrets.HOMELAB_KEYSTORE_PASSWORD }}
+          HOMELAB_KEY_ALIAS: ${{ secrets.HOMELAB_KEY_ALIAS }}
+          HOMELAB_KEY_PASSWORD: ${{ secrets.HOMELAB_KEY_PASSWORD }}
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+            export HOMELAB_KEYSTORE="$RUNNER_TEMP/release.jks"
+            ./gradlew --no-daemon assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk "../../HomeLab-$v.apk"
+          else
+            ./gradlew --no-daemon assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk "../../HomeLab-$v-debug.apk"
+          fi
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: "HomeLab-*.apk" }
+
+  publish:
+    needs: [server, desktop, android]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: out/*
+          generate_release_notes: true

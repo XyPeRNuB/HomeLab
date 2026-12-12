@@ -1,0 +1,154 @@
+{
+ "version": 1,
+ "category": "Media tools",
+ "tools": [
+  {
+   "id": "ffmpeg",
+   "name": "FFmpeg",
+   "description": "Converts, cuts and records audio and video in almost any format. Includes ffprobe.",
+   "website": "https://ffmpeg.org",
+   "icon": "film",
+   "logo": "simple-icons:ffmpeg:007808",
+   "logoBg": "light",
+   "bins": ["ffmpeg"],
+   "version": ["-version"],
+   "usage": "ffmpeg -i input.mkv -c copy output.mp4",
+   "packages": {"debian": ["ffmpeg"], "arch": ["ffmpeg"], "fedora": ["ffmpeg-free"], "rhel": ["ffmpeg-free"], "suse": ["ffmpeg"], "opensuse-leap": ["ffmpeg-4"]},
+   "notes": {
+    "fedora": "Fedora's FFmpeg leaves out patented codecs (no H.264/H.265 encoding). For the full build, enable RPM Fusion and install its ffmpeg instead.",
+    "rhel": "EPEL's FFmpeg leaves out patented codecs (no H.264/H.265 encoding). For the full build, enable RPM Fusion and install its ffmpeg instead."
+   }
+  },
+  {
+   "id": "mediainfo",
+   "name": "MediaInfo",
+   "description": "Shows what's inside a media file: codecs, resolution, bitrate, audio tracks and subtitles.",
+   "website": "https://mediaarea.net/MediaInfo",
+   "icon": "info",
+   "bins": ["mediainfo"],
+   "version": ["--Version"],
+   "usage": "mediainfo movie.mkv",
+   "packages": {"debian": ["mediainfo"], "arch": ["mediainfo"], "fedora": ["mediainfo"], "rhel": ["mediainfo"], "suse": ["mediainfo"]}
+  },
+  {
+   "id": "mkvtoolnix-cli",
+   "name": "MKVToolNix (command line)",
+   "description": "mkvmerge, mkvextract and mkvpropedit: add, remove and pull out tracks and subtitles in MKV files.",
+   "website": "https://mkvtoolnix.download",
+   "icon": "film",
+   "logo": "mkvtoolnix",
+   "logoBg": "light",
+   "bins": ["mkvmerge"],
+   "version": ["--version"],
+   "usage": "mkvmerge -o output.mkv input.mp4 subtitles.srt",
+   "packages": {"debian": ["mkvtoolnix"], "arch": ["mkvtoolnix-cli"], "fedora": ["mkvtoolnix"], "suse": ["mkvtoolnix"]}
+  },
+  {
+   "id": "yt-dlp",
+   "name": "yt-dlp",
+   "description": "Downloads video and audio from YouTube and over a thousand other sites.",
+   "website": "https://github.com/yt-dlp/yt-dlp",
+   "icon": "down",
+   "logo": "yt-dlp",
+   "bins": ["yt-dlp"],
+   "version": ["--version"],
+   "usage": "yt-dlp -x --audio-format mp3 \"https://www.youtube.com/watch?v=…\"",
+   "binary": {
+    "url": "https://github.com/yt-dlp/yt-dlp/releases/latest/download/{asset}",
+    "sums": "https://github.com/yt-dlp/yt-dlp/releases/latest/download/SHA2-256SUMS",
+    "assets": {"x86_64": "yt-dlp_linux", "aarch64": "yt-dlp_linux_aarch64"},
+    "dest": "/usr/local/bin/yt-dlp"
+   },
+   "note": "Installed from yt-dlp's own releases, because the versions in distro repositories are too old to work with YouTube. Update it here when downloads start failing. Install FFmpeg too: yt-dlp needs it to merge the best video and audio."
+  },
+  {
+   "id": "handbrake-cli",
+   "name": "HandBrake CLI",
+   "description": "Converts videos to MP4 or MKV with HandBrake's presets, from the command line.",
+   "website": "https://handbrake.fr",
+   "icon": "film",
+   "logo": "handbrake",
+   "bins": ["HandBrakeCLI"],
+   "version": ["--version"],
+   "usage": "HandBrakeCLI -i input.mkv -o output.mp4 --preset \"Fast 1080p30\"",
+   "packages": {"debian": ["handbrake-cli"], "arch": ["handbrake-cli"]}
+  },
+  {
+   "id": "sox",
+   "name": "SoX",
+   "description": "The Swiss Army knife of audio: convert, trim, join, normalise and add effects.",
+   "website": "https://sourceforge.net/projects/sox/",
+   "icon": "music",
+   "bins": ["sox"],
+   "version": ["--version"],
+   "usage": "sox input.wav output.flac norm -1",
+   "packages": {"debian": ["sox"], "arch": ["sox"], "fedora": ["sox"], "rhel": ["sox"], "suse": ["sox"]}
+  },
+  {
+   "id": "flac",
+   "name": "FLAC tools",
+   "description": "Encode, decode and test lossless FLAC audio; metaflac edits its tags.",
+   "website": "https://xiph.org/flac/",
+   "icon": "music",
+   "bins": ["flac"],
+   "version": ["--version"],
+   "usage": "flac --best song.wav",
+   "packages": {"debian": ["flac"], "arch": ["flac"], "fedora": ["flac"], "rhel": ["flac"], "suse": ["flac"]}
+  },
+  {
+   "id": "lame",
+   "name": "LAME",
+   "description": "The classic MP3 encoder.",
+   "website": "https://lame.sourceforge.io",
+   "icon": "music",
+   "bins": ["lame"],
+   "version": ["--version"],
+   "usage": "lame -V 0 song.wav song.mp3",
+   "packages": {"debian": ["lame"], "arch": ["lame"], "fedora": ["lame"], "rhel": ["lame"], "suse": ["lame"]}
+  },
+  {
+   "id": "opus-tools",
+   "name": "Opus tools",
+   "description": "opusenc, opusdec and opusinfo: encode, decode and inspect Opus audio.",
+   "website": "https://opus-codec.org",
+   "icon": "music",
+   "bins": ["opusenc"],
+   "version": ["--version"],
+   "usage": "opusenc --bitrate 128 song.wav song.opus",
+   "packages": {"debian": ["opus-tools"], "arch": ["opus-tools"], "fedora": ["opus-tools"], "suse": ["opus-tools"]}
+  },
+  {
+   "id": "imagemagick",
+   "name": "ImageMagick",
+   "description": "Converts, resizes and edits images from the command line; handy for posters and covers.",
+   "website": "https://imagemagick.org",
+   "icon": "image",
+   "bins": ["magick", "convert"],
+   "version": ["-version"],
+   "usage": "magick poster.png -resize 1000x poster.jpg",
+   "packages": {"debian": ["imagemagick"], "arch": ["imagemagick"], "fedora": ["ImageMagick"], "rhel": ["ImageMagick"], "suse": ["ImageMagick"]}
+  },
+  {
+   "id": "exiftool",
+   "name": "ExifTool",
+   "description": "Reads and writes metadata in photos, videos and audio files.",
+   "website": "https://exiftool.org",
+   "icon": "tag",
+   "bins": ["exiftool"],
+   "version": ["-ver"],
+   "usage": "exiftool photo.jpg",
+   "packages": {"debian": ["libimage-exiftool-perl"], "arch": ["perl-image-exiftool"], "fedora": ["perl-Image-ExifTool"], "rhel": ["perl-Image-ExifTool"], "suse": ["exiftool"]}
+  },
+  {
+   "id": "atomicparsley",
+   "name": "AtomicParsley",
+   "description": "Writes tags and cover art into MP4 and M4A files.",
+   "website": "https://github.com/wez/atomicparsley",
+   "icon": "tag",
+   "bins": ["AtomicParsley", "atomicparsley"],
+   "version": ["--version"],
+   "usage": "AtomicParsley movie.mp4 --artwork cover.jpg --overWrite",
+   "packages": {"debian": ["atomicparsley"], "arch": ["atomicparsley"], "fedora": ["AtomicParsley"]}
+  }
+ ]
+}

@@ -1,0 +1,1785 @@
+{
+ "version": 1,
+ "apps": [
+  {
+   "id": "jellyfin",
+   "name": "Jellyfin",
+   "category": "Media",
+   "description": "Free media server for your movies, shows and music.",
+   "website": "https://jellyfin.org",
+   "icon": "film",
+   "image": "lscr.io/linuxserver/jellyfin:latest",
+   "web": 8096,
+   "ports": [
+    {
+     "container": 8096,
+     "host": 8096,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "data": "/data",
+   "lsio": true,
+   "notes": "Add libraries from /data in the setup wizard."
+  },
+  {
+   "id": "plex",
+   "name": "Plex",
+   "category": "Media",
+   "description": "Popular media server with apps for every TV and phone.",
+   "website": "https://www.plex.tv",
+   "icon": "film",
+   "image": "lscr.io/linuxserver/plex:latest",
+   "web": 32400,
+   "ports": [],
+   "volumes": [
+    "/config"
+   ],
+   "data": "/data",
+   "network": "host",
+   "path": "/web",
+   "env": {
+    "VERSION": "docker"
+   },
+   "lsio": true,
+   "notes": "Open it from the server's own network the first time to claim it with your Plex account."
+  },
+  {
+   "id": "emby",
+   "name": "Emby",
+   "category": "Media",
+   "description": "Media server for movies, shows, music and live TV.",
+   "website": "https://emby.media",
+   "icon": "film",
+   "image": "lscr.io/linuxserver/emby:latest",
+   "web": 8096,
+   "ports": [
+    {
+     "container": 8096,
+     "host": 8097,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "data": "/data",
+   "lsio": true
+  },
+  {
+   "id": "navidrome",
+   "name": "Navidrome",
+   "category": "Media",
+   "description": "Music server and streamer, works with Subsonic apps.",
+   "website": "https://www.navidrome.org",
+   "icon": "music",
+   "image": "deluan/navidrome:latest",
+   "web": 4533,
+   "ports": [
+    {
+     "container": 4533,
+     "host": 4533,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/data"
+   ],
+   "data": "/music",
+   "dataReadOnly": true,
+   "user": true,
+   "notes": "Put your music in the data folder; the first visit creates the admin account."
+  },
+  {
+   "id": "audiobookshelf",
+   "name": "Audiobookshelf",
+   "category": "Media",
+   "description": "Audiobook and podcast server with mobile apps.",
+   "website": "https://www.audiobookshelf.org",
+   "icon": "music",
+   "image": "ghcr.io/advplyr/audiobookshelf:latest",
+   "web": 80,
+   "ports": [
+    {
+     "container": 80,
+     "host": 13378,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config",
+    "/metadata"
+   ],
+   "data": "/data"
+  },
+  {
+   "id": "tautulli",
+   "name": "Tautulli",
+   "category": "Media",
+   "description": "Statistics and monitoring for Plex.",
+   "website": "https://tautulli.com",
+   "icon": "chart",
+   "image": "lscr.io/linuxserver/tautulli:latest",
+   "web": 8181,
+   "ports": [
+    {
+     "container": 8181,
+     "host": 8181,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "lsio": true
+  },
+  {
+   "id": "photoprism",
+   "name": "PhotoPrism",
+   "category": "Media",
+   "description": "AI-powered photo library: browse, search and share your pictures.",
+   "website": "https://www.photoprism.app",
+   "icon": "image",
+   "image": "photoprism/photoprism:latest",
+   "web": 2342,
+   "ports": [
+    {
+     "container": 2342,
+     "host": 2342,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/photoprism/storage"
+   ],
+   "data": "/photoprism/originals",
+   "env": {
+    "PHOTOPRISM_ADMIN_USER": "admin",
+    "PHOTOPRISM_SITE_URL": "http://localhost:2342/",
+    "PHOTOPRISM_DATABASE_DRIVER": "sqlite"
+   },
+   "secrets": {
+    "PHOTOPRISM_ADMIN_PASSWORD": "password"
+   },
+   "notes": "Photos go in the data folder.",
+   "login": {
+    "user": "admin",
+    "password": "PHOTOPRISM_ADMIN_PASSWORD",
+    "custom": true,
+    "userEnv": "PHOTOPRISM_ADMIN_USER"
+   }
+  },
+  {
+   "id": "jellyseerr",
+   "name": "Jellyseerr",
+   "category": "Media",
+   "description": "Lets your friends request movies and shows for Jellyfin, Plex or Emby.",
+   "website": "https://github.com/fallenbagel/jellyseerr",
+   "icon": "film",
+   "image": "fallenbagel/jellyseerr:latest",
+   "web": 5055,
+   "ports": [
+    {
+     "container": 5055,
+     "host": 5055,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/app/config"
+   ]
+  },
+  {
+   "id": "ombi",
+   "name": "Ombi",
+   "category": "Media",
+   "description": "Media request portal for Plex, Emby and Jellyfin users.",
+   "website": "https://ombi.io",
+   "icon": "film",
+   "image": "lscr.io/linuxserver/ombi:latest",
+   "web": 3579,
+   "ports": [
+    {
+     "container": 3579,
+     "host": 3579,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "lsio": true
+  },
+  {
+   "id": "qbittorrent",
+   "name": "qBittorrent",
+   "category": "Downloads",
+   "description": "Torrent client with a full web interface.",
+   "website": "https://www.qbittorrent.org",
+   "icon": "down",
+   "image": "lscr.io/linuxserver/qbittorrent:latest",
+   "web": 8080,
+   "ports": [
+    {
+     "container": 8080,
+     "host": 8080,
+     "proto": "tcp"
+    },
+    {
+     "container": 6881,
+     "host": 6881,
+     "proto": "tcp"
+    },
+    {
+     "container": 6881,
+     "host": 6881,
+     "proto": "udp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "data": "/data",
+   "env": {
+    "WEBUI_PORT": "8080",
+    "TORRENTING_PORT": "6881"
+   },
+   "samePort": "WEBUI_PORT",
+   "lsio": true,
+   "notes": "Downloads go to downloads/ in your data folder, where Sonarr, Radarr and Jellyfin can see them.",
+   "secrets": {
+    "QBT_WEBUI_PASSWORD": "password"
+   },
+   "login": {
+    "user": "admin",
+    "password": "QBT_WEBUI_PASSWORD",
+    "custom": true,
+    "userInFiles": true
+   },
+   "files": [
+    {
+     "volume": "/config",
+     "path": "qBittorrent/qBittorrent.conf",
+     "lines": [
+      "[BitTorrent]",
+      "Session\\DefaultSavePath=/data/downloads",
+      "Session\\TempPath=/data/downloads/incomplete",
+      "",
+      "[LegalNotice]",
+      "Accepted=true",
+      "",
+      "[Preferences]",
+      "Downloads\\SavePath=/data/downloads/",
+      "Downloads\\TempPath=/data/downloads/incomplete/",
+      "WebUI\\Address=*",
+      "WebUI\\ServerDomains=*",
+      "WebUI\\Username={LOGIN_USER}",
+      "WebUI\\Password_PBKDF2=\"@ByteArray({QBT_WEBUI_PASSWORD|qbt_pbkdf2})\""
+     ],
+     "iniSet": [
+      {
+       "keys": [
+        [
+         "WebUI",
+         "Username"
+        ],
+        [
+         "Preferences",
+         "WebUI\\Username"
+        ]
+       ],
+       "value": "{LOGIN_USER}"
+      },
+      {
+       "keys": [
+        [
+         "WebUI",
+         "Password_PBKDF2"
+        ],
+        [
+         "Preferences",
+         "WebUI\\Password_PBKDF2"
+        ]
+       ],
+       "value": "\"@ByteArray({QBT_WEBUI_PASSWORD|qbt_pbkdf2})\""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "transmission",
+   "name": "Transmission",
+   "category": "Downloads",
+   "description": "Light, simple torrent client.",
+   "website": "https://transmissionbt.com",
+   "icon": "down",
+   "image": "lscr.io/linuxserver/transmission:latest",
+   "web": 9091,
+   "ports": [
+    {
+     "container": 9091,
+     "host": 9091,
+     "proto": "tcp"
+    },
+    {
+     "container": 51413,
+     "host": 51413,
+     "proto": "tcp"
+    },
+    {
+     "container": 51413,
+     "host": 51413,
+     "proto": "udp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "data": "/downloads",
+   "lsio": true
+  },
+  {
+   "id": "deluge",
+   "name": "Deluge",
+   "category": "Downloads",
+   "description": "Torrent client with plugins.",
+   "website": "https://deluge-torrent.org",
+   "icon": "down",
+   "image": "lscr.io/linuxserver/deluge:latest",
+   "web": 8112,
+   "ports": [
+    {
+     "container": 8112,
+     "host": 8112,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "data": "/downloads",
+   "lsio": true,
+   "notes": "Change the default password after your first login.",
+   "login": {
+    "default": "deluge"
+   }
+  },
+  {
+   "id": "sabnzbd",
+   "name": "SABnzbd",
+   "category": "Downloads",
+   "description": "Usenet downloader that does the work for you.",
+   "website": "https://sabnzbd.org",
+   "icon": "down",
+   "image": "lscr.io/linuxserver/sabnzbd:latest",
+   "web": 8080,
+   "ports": [
+    {
+     "container": 8080,
+     "host": 8085,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "data": "/data",
+   "lsio": true
+  },
+  {
+   "id": "nzbget",
+   "name": "NZBGet",
+   "category": "Downloads",
+   "description": "Efficient Usenet downloader.",
+   "website": "https://nzbget.com",
+   "icon": "down",
+   "image": "lscr.io/linuxserver/nzbget:latest",
+   "web": 6789,
+   "ports": [
+    {
+     "container": 6789,
+     "host": 6789,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "data": "/data",
+   "lsio": true,
+   "notes": "Change the default password in Settings › Security.",
+   "login": {
+    "user": "nzbget",
+    "default": "tegbzn6789"
+   }
+  },
+  {
+   "id": "jdownloader",
+   "name": "JDownloader 2",
+   "category": "Downloads",
+   "description": "Download manager for file hosters, in your browser.",
+   "website": "https://jdownloader.org",
+   "icon": "down",
+   "image": "jlesage/jdownloader-2:latest",
+   "web": 5800,
+   "ports": [
+    {
+     "container": 5800,
+     "host": 5800,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "data": "/output",
+   "env": {
+    "USER_ID": "{puid}",
+    "GROUP_ID": "{pgid}",
+    "TZ": "{tz}"
+   }
+  },
+  {
+   "id": "autobrr",
+   "name": "autobrr",
+   "category": "Downloads",
+   "description": "Grabs releases from IRC announce channels and RSS.",
+   "website": "https://autobrr.com",
+   "icon": "rss",
+   "image": "ghcr.io/autobrr/autobrr:latest",
+   "web": 7474,
+   "ports": [
+    {
+     "container": 7474,
+     "host": 7474,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "user": true
+  },
+  {
+   "id": "flaresolverr",
+   "name": "FlareSolverr",
+   "category": "Downloads",
+   "description": "Gets past Cloudflare checks for Prowlarr and Jackett.",
+   "website": "https://github.com/FlareSolverr/FlareSolverr",
+   "icon": "shield",
+   "image": "ghcr.io/flaresolverr/flaresolverr:latest",
+   "web": 8191,
+   "ports": [
+    {
+     "container": 8191,
+     "host": 8191,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [],
+   "env": {
+    "TZ": "{tz}"
+   },
+   "notes": "No page of its own: in Prowlarr add it as http://<server>:8191."
+  },
+  {
+   "id": "sonarr",
+   "name": "Sonarr",
+   "category": "Media management",
+   "description": "Finds, downloads and organises TV shows.",
+   "website": "https://sonarr.tv",
+   "icon": "tv",
+   "image": "lscr.io/linuxserver/sonarr:latest",
+   "web": 8989,
+   "ports": [
+    {
+     "container": 8989,
+     "host": 8989,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "data": "/data",
+   "lsio": true
+  },
+  {
+   "id": "radarr",
+   "name": "Radarr",
+   "category": "Media management",
+   "description": "Finds, downloads and organises movies.",
+   "website": "https://radarr.video",
+   "icon": "film",
+   "image": "lscr.io/linuxserver/radarr:latest",
+   "web": 7878,
+   "ports": [
+    {
+     "container": 7878,
+     "host": 7878,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "data": "/data",
+   "lsio": true
+  },
+  {
+   "id": "lidarr",
+   "name": "Lidarr",
+   "category": "Media management",
+   "description": "Finds, downloads and organises music.",
+   "website": "https://lidarr.audio",
+   "icon": "music",
+   "image": "lscr.io/linuxserver/lidarr:latest",
+   "web": 8686,
+   "ports": [
+    {
+     "container": 8686,
+     "host": 8686,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "data": "/data",
+   "lsio": true
+  },
+  {
+   "id": "prowlarr",
+   "name": "Prowlarr",
+   "category": "Media management",
+   "description": "One place to manage indexers for all your arr apps.",
+   "website": "https://prowlarr.com",
+   "icon": "search",
+   "image": "lscr.io/linuxserver/prowlarr:latest",
+   "web": 9696,
+   "ports": [
+    {
+     "container": 9696,
+     "host": 9696,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "lsio": true
+  },
+  {
+   "id": "bazarr",
+   "name": "Bazarr",
+   "category": "Media management",
+   "description": "Downloads subtitles for Sonarr and Radarr.",
+   "website": "https://www.bazarr.media",
+   "icon": "captions",
+   "image": "lscr.io/linuxserver/bazarr:latest",
+   "web": 6767,
+   "ports": [
+    {
+     "container": 6767,
+     "host": 6767,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "data": "/data",
+   "lsio": true
+  },
+  {
+   "id": "jackett",
+   "name": "Jackett",
+   "category": "Media management",
+   "description": "Indexer proxy for torrent trackers.",
+   "website": "https://github.com/Jackett/Jackett",
+   "icon": "search",
+   "image": "lscr.io/linuxserver/jackett:latest",
+   "web": 9117,
+   "ports": [
+    {
+     "container": 9117,
+     "host": 9117,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "lsio": true,
+   "logo": "jackett-light"
+  },
+  {
+   "id": "mylar3",
+   "name": "Mylar3",
+   "category": "Media management",
+   "description": "Automatic comic book downloader.",
+   "website": "https://github.com/mylar3/mylar3",
+   "icon": "book",
+   "image": "lscr.io/linuxserver/mylar3:latest",
+   "web": 8090,
+   "ports": [
+    {
+     "container": 8090,
+     "host": 8090,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "data": "/data",
+   "lsio": true,
+   "logo": "mylar-3"
+  },
+  {
+   "id": "lazylibrarian",
+   "name": "LazyLibrarian",
+   "category": "Media management",
+   "description": "Finds and organises ebooks and audiobooks.",
+   "website": "https://lazylibrarian.gitlab.io",
+   "icon": "book",
+   "image": "lscr.io/linuxserver/lazylibrarian:latest",
+   "web": 5299,
+   "ports": [
+    {
+     "container": 5299,
+     "host": 5299,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "data": "/data",
+   "lsio": true,
+   "logoBg": "light"
+  },
+  {
+   "id": "kavita",
+   "name": "Kavita",
+   "category": "Books",
+   "description": "Reader for manga, comics and ebooks.",
+   "website": "https://www.kavitareader.com",
+   "icon": "book",
+   "image": "jvmilazz0/kavita:latest",
+   "web": 5000,
+   "ports": [
+    {
+     "container": 5000,
+     "host": 5000,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/kavita/config"
+   ],
+   "data": "/data",
+   "env": {
+    "TZ": "{tz}"
+   }
+  },
+  {
+   "id": "komga",
+   "name": "Komga",
+   "category": "Books",
+   "description": "Comics and manga server with OPDS.",
+   "website": "https://komga.org",
+   "icon": "book",
+   "image": "gotson/komga:latest",
+   "web": 25600,
+   "ports": [
+    {
+     "container": 25600,
+     "host": 25600,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "data": "/data",
+   "user": true,
+   "env": {
+    "TZ": "{tz}"
+   }
+  },
+  {
+   "id": "calibre-web",
+   "name": "Calibre-Web",
+   "category": "Books",
+   "description": "Browse, read and download books from a Calibre library.",
+   "website": "https://github.com/janeczku/calibre-web",
+   "icon": "book",
+   "image": "lscr.io/linuxserver/calibre-web:latest",
+   "web": 8083,
+   "ports": [
+    {
+     "container": 8083,
+     "host": 8083,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "data": "/books",
+   "lsio": true,
+   "notes": "Change the default password after your first login. Point it at a Calibre library (metadata.db) in the data folder.",
+   "login": {
+    "user": "admin",
+    "default": "admin123"
+   }
+  },
+  {
+   "id": "nextcloud",
+   "name": "Nextcloud",
+   "category": "Files & sync",
+   "description": "Your own cloud: files, calendar, contacts and more.",
+   "website": "https://nextcloud.com",
+   "icon": "cloud",
+   "image": "lscr.io/linuxserver/nextcloud:latest",
+   "web": 443,
+   "ports": [
+    {
+     "container": 443,
+     "host": 9444,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config",
+    "/data"
+   ],
+   "scheme": "https",
+   "lsio": true,
+   "notes": "Opens with a self-signed certificate: accept the browser warning. Choose SQLite in the first-run wizard for a quick start."
+  },
+  {
+   "id": "syncthing",
+   "name": "Syncthing",
+   "category": "Files & sync",
+   "description": "Keeps folders in sync between your devices, no cloud.",
+   "website": "https://syncthing.net",
+   "icon": "folder",
+   "image": "lscr.io/linuxserver/syncthing:latest",
+   "web": 8384,
+   "ports": [
+    {
+     "container": 8384,
+     "host": 8384,
+     "proto": "tcp"
+    },
+    {
+     "container": 22000,
+     "host": 22000,
+     "proto": "tcp"
+    },
+    {
+     "container": 22000,
+     "host": 22000,
+     "proto": "udp"
+    },
+    {
+     "container": 21027,
+     "host": 21027,
+     "proto": "udp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "data": "/data",
+   "lsio": true,
+   "notes": "Set a GUI password in Actions › Settings › GUI."
+  },
+  {
+   "id": "filebrowser",
+   "name": "File Browser",
+   "category": "Files & sync",
+   "description": "Browse, upload and share files in the data folder.",
+   "website": "https://filebrowser.org",
+   "icon": "folder",
+   "image": "filebrowser/filebrowser:latest",
+   "web": 80,
+   "ports": [
+    {
+     "container": 80,
+     "host": 8095,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/database",
+    "/config"
+   ],
+   "data": "/srv",
+   "user": true,
+   "login": {
+    "user": "admin",
+    "password": "FB_PASSWORD"
+   },
+   "logSecrets": {
+    "FB_PASSWORD": "randomly generated password: (\\S+)"
+   }
+  },
+  {
+   "id": "duplicati",
+   "name": "Duplicati",
+   "category": "Files & sync",
+   "description": "Encrypted backups to the cloud, a disk or another server.",
+   "website": "https://duplicati.com",
+   "icon": "archive",
+   "image": "lscr.io/linuxserver/duplicati:latest",
+   "web": 8200,
+   "ports": [
+    {
+     "container": 8200,
+     "host": 8200,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config",
+    "/backups"
+   ],
+   "data": "/source",
+   "lsio": true,
+   "secrets": {
+    "SETTINGS_ENCRYPTION_KEY": "hex64",
+    "DUPLICATI__WEBSERVICE_PASSWORD": "password"
+   },
+   "login": {
+    "password": "DUPLICATI__WEBSERVICE_PASSWORD",
+    "custom": true
+   },
+   "hiddenSecrets": [
+    "SETTINGS_ENCRYPTION_KEY"
+   ]
+  },
+  {
+   "id": "resilio-sync",
+   "name": "Resilio Sync",
+   "category": "Files & sync",
+   "description": "Fast peer-to-peer folder sync.",
+   "website": "https://www.resilio.com",
+   "icon": "folder",
+   "image": "lscr.io/linuxserver/resilio-sync:latest",
+   "web": 8888,
+   "ports": [
+    {
+     "container": 8888,
+     "host": 8888,
+     "proto": "tcp"
+    },
+    {
+     "container": 55555,
+     "host": 55555,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config",
+    "/downloads"
+   ],
+   "data": "/sync",
+   "lsio": true,
+   "logo": "resiliosync"
+  },
+  {
+   "id": "pairdrop",
+   "name": "PairDrop",
+   "category": "Files & sync",
+   "description": "Send files between devices on your network, like AirDrop.",
+   "website": "https://pairdrop.net",
+   "icon": "share",
+   "image": "lscr.io/linuxserver/pairdrop:latest",
+   "web": 3000,
+   "ports": [
+    {
+     "container": 3000,
+     "host": 3010,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [],
+   "lsio": true
+  },
+  {
+   "id": "mealie",
+   "name": "Mealie",
+   "category": "Productivity",
+   "description": "Recipe manager and meal planner.",
+   "website": "https://mealie.io",
+   "icon": "book",
+   "image": "ghcr.io/mealie-recipes/mealie:latest",
+   "web": 9000,
+   "ports": [
+    {
+     "container": 9000,
+     "host": 9000,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/app/data"
+   ],
+   "env": {
+    "TZ": "{tz}",
+    "ALLOW_SIGNUP": "false"
+   },
+   "notes": "Change the default login right away.",
+   "login": {
+    "user": "changeme@example.com",
+    "default": "MyPassword"
+   }
+  },
+  {
+   "id": "grocy",
+   "name": "grocy",
+   "category": "Productivity",
+   "description": "Groceries and household management.",
+   "website": "https://grocy.info",
+   "icon": "package",
+   "image": "lscr.io/linuxserver/grocy:latest",
+   "web": 80,
+   "ports": [
+    {
+     "container": 80,
+     "host": 9283,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "lsio": true,
+   "notes": "Change the default password after your first login.",
+   "login": {
+    "user": "admin",
+    "default": "admin"
+   }
+  },
+  {
+   "id": "freshrss",
+   "name": "FreshRSS",
+   "category": "Productivity",
+   "description": "Self-hosted RSS and news reader.",
+   "website": "https://freshrss.org",
+   "icon": "rss",
+   "image": "lscr.io/linuxserver/freshrss:latest",
+   "web": 80,
+   "ports": [
+    {
+     "container": 80,
+     "host": 8086,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "lsio": true,
+   "logoBg": "light"
+  },
+  {
+   "id": "memos",
+   "name": "Memos",
+   "category": "Productivity",
+   "description": "Lightweight notes, like a private tweet stream.",
+   "website": "https://www.usememos.com",
+   "icon": "book",
+   "image": "ghcr.io/usememos/memos:stable",
+   "web": 5230,
+   "ports": [
+    {
+     "container": 5230,
+     "host": 5230,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/var/opt/memos"
+   ],
+   "logoBg": "light"
+  },
+  {
+   "id": "linkding",
+   "name": "linkding",
+   "category": "Productivity",
+   "description": "Minimal bookmark manager.",
+   "website": "https://linkding.link",
+   "icon": "globe",
+   "image": "sissbruecker/linkding:latest",
+   "web": 9090,
+   "ports": [
+    {
+     "container": 9090,
+     "host": 9090,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/etc/linkding/data"
+   ],
+   "env": {
+    "LD_SUPERUSER_NAME": "admin"
+   },
+   "secrets": {
+    "LD_SUPERUSER_PASSWORD": "password"
+   },
+   "login": {
+    "user": "admin",
+    "password": "LD_SUPERUSER_PASSWORD",
+    "custom": true,
+    "userEnv": "LD_SUPERUSER_NAME"
+   }
+  },
+  {
+   "id": "vikunja",
+   "name": "Vikunja",
+   "category": "Productivity",
+   "description": "To-do lists and project planning.",
+   "website": "https://vikunja.io",
+   "icon": "check",
+   "image": "vikunja/vikunja:latest",
+   "web": 3456,
+   "ports": [
+    {
+     "container": 3456,
+     "host": 3456,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/app/vikunja/files",
+    "/db"
+   ],
+   "env": {
+    "VIKUNJA_DATABASE_TYPE": "sqlite",
+    "VIKUNJA_DATABASE_PATH": "/db/vikunja.db"
+   },
+   "secrets": {
+    "VIKUNJA_SERVICE_JWTSECRET": "hex64"
+   },
+   "owner": "1000:1000",
+   "notes": "Register the first account on the login page.",
+   "hiddenSecrets": [
+    "VIKUNJA_SERVICE_JWTSECRET"
+   ]
+  },
+  {
+   "id": "stirling-pdf",
+   "name": "Stirling PDF",
+   "category": "Productivity",
+   "description": "Edit, merge, split, convert and sign PDFs.",
+   "website": "https://www.stirlingpdf.com",
+   "icon": "logs",
+   "image": "stirlingtools/stirling-pdf:latest",
+   "web": 8080,
+   "ports": [
+    {
+     "container": 8080,
+     "host": 8087,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/configs"
+   ]
+  },
+  {
+   "id": "trilium",
+   "name": "Trilium Notes",
+   "category": "Productivity",
+   "description": "Hierarchical note-taking for big knowledge bases.",
+   "website": "https://github.com/TriliumNext/Trilium",
+   "icon": "book",
+   "image": "triliumnext/trilium:latest",
+   "web": 8080,
+   "ports": [
+    {
+     "container": 8080,
+     "host": 8092,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/home/node/trilium-data"
+   ]
+  },
+  {
+   "id": "dokuwiki",
+   "name": "DokuWiki",
+   "category": "Productivity",
+   "description": "Simple wiki that needs no database.",
+   "website": "https://www.dokuwiki.org",
+   "icon": "book",
+   "image": "lscr.io/linuxserver/dokuwiki:latest",
+   "web": 80,
+   "ports": [
+    {
+     "container": 80,
+     "host": 8091,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "lsio": true,
+   "path": "/install.php",
+   "notes": "Finish the setup at /install.php the first time."
+  },
+  {
+   "id": "it-tools",
+   "name": "IT Tools",
+   "category": "Utilities",
+   "description": "Handy tools for developers: converters, generators, formatters.",
+   "website": "https://it-tools.tech",
+   "icon": "zap",
+   "image": "corentinth/it-tools:latest",
+   "web": 80,
+   "ports": [
+    {
+     "container": 80,
+     "host": 8088,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": []
+  },
+  {
+   "id": "excalidraw",
+   "name": "Excalidraw",
+   "category": "Utilities",
+   "description": "Whiteboard for hand-drawn-style diagrams.",
+   "website": "https://excalidraw.com",
+   "icon": "pen",
+   "image": "excalidraw/excalidraw:latest",
+   "web": 80,
+   "ports": [
+    {
+     "container": 80,
+     "host": 8089,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [],
+   "notes": "Drawings are kept in your browser; export them to keep copies."
+  },
+  {
+   "id": "searxng",
+   "name": "SearXNG",
+   "category": "Utilities",
+   "description": "Private search engine that combines results from many others.",
+   "website": "https://docs.searxng.org",
+   "icon": "search",
+   "image": "searxng/searxng:latest",
+   "web": 8080,
+   "ports": [
+    {
+     "container": 8080,
+     "host": 8093,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/etc/searxng"
+   ]
+  },
+  {
+   "id": "changedetection",
+   "name": "changedetection.io",
+   "category": "Utilities",
+   "description": "Watches websites and tells you when they change.",
+   "website": "https://changedetection.io",
+   "icon": "globe",
+   "image": "ghcr.io/dgtlmoon/changedetection.io:latest",
+   "web": 5000,
+   "ports": [
+    {
+     "container": 5000,
+     "host": 5002,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/datastore"
+   ],
+   "logoBg": "light"
+  },
+  {
+   "id": "privatebin",
+   "name": "PrivateBin",
+   "category": "Utilities",
+   "description": "Encrypted pastebin: the server never sees the text.",
+   "website": "https://privatebin.info",
+   "icon": "shield",
+   "image": "privatebin/nginx-fpm-alpine:latest",
+   "web": 8080,
+   "ports": [
+    {
+     "container": 8080,
+     "host": 8094,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/srv/data"
+   ],
+   "owner": "65534:82"
+  },
+  {
+   "id": "librespeed",
+   "name": "LibreSpeed",
+   "category": "Utilities",
+   "description": "Speed test between your devices and the server.",
+   "website": "https://github.com/librespeed/speedtest",
+   "icon": "activity",
+   "image": "lscr.io/linuxserver/librespeed:latest",
+   "web": 80,
+   "ports": [
+    {
+     "container": 80,
+     "host": 8098,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "lsio": true
+  },
+  {
+   "id": "firefox",
+   "name": "Firefox",
+   "category": "Utilities",
+   "description": "A Firefox browser running on the server, in a web page.",
+   "website": "https://github.com/jlesage/docker-firefox",
+   "icon": "globe",
+   "image": "jlesage/firefox:latest",
+   "web": 5800,
+   "ports": [
+    {
+     "container": 5800,
+     "host": 5801,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "env": {
+    "USER_ID": "{puid}",
+    "GROUP_ID": "{pgid}",
+    "TZ": "{tz}"
+   }
+  },
+  {
+   "id": "handbrake",
+   "name": "HandBrake",
+   "category": "Utilities",
+   "description": "Video converter, in a web page.",
+   "website": "https://handbrake.fr",
+   "icon": "film",
+   "image": "jlesage/handbrake:latest",
+   "web": 5800,
+   "ports": [
+    {
+     "container": 5800,
+     "host": 5802,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config",
+    "/output"
+   ],
+   "data": "/storage",
+   "env": {
+    "USER_ID": "{puid}",
+    "GROUP_ID": "{pgid}",
+    "TZ": "{tz}"
+   }
+  },
+  {
+   "id": "mkvtoolnix",
+   "name": "MKVToolNix",
+   "category": "Utilities",
+   "description": "Edit and merge Matroska video files, in a web page.",
+   "website": "https://mkvtoolnix.download",
+   "icon": "film",
+   "image": "jlesage/mkvtoolnix:latest",
+   "web": 5800,
+   "ports": [
+    {
+     "container": 5800,
+     "host": 5803,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "data": "/storage",
+   "env": {
+    "USER_ID": "{puid}",
+    "GROUP_ID": "{pgid}",
+    "TZ": "{tz}"
+   },
+   "logoBg": "light"
+  },
+  {
+   "id": "homarr",
+   "name": "Homarr",
+   "category": "Dashboards",
+   "description": "Customisable start page for all your apps.",
+   "website": "https://homarr.dev",
+   "icon": "dashboard",
+   "image": "ghcr.io/homarr-labs/homarr:latest",
+   "web": 7575,
+   "ports": [
+    {
+     "container": 7575,
+     "host": 7575,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/appdata"
+   ],
+   "secrets": {
+    "SECRET_ENCRYPTION_KEY": "hex64"
+   },
+   "hiddenSecrets": [
+    "SECRET_ENCRYPTION_KEY"
+   ]
+  },
+  {
+   "id": "heimdall",
+   "name": "Heimdall",
+   "category": "Dashboards",
+   "description": "Simple dashboard of links to your apps.",
+   "website": "https://heimdall.site",
+   "icon": "dashboard",
+   "image": "lscr.io/linuxserver/heimdall:latest",
+   "web": 80,
+   "ports": [
+    {
+     "container": 80,
+     "host": 8099,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "lsio": true,
+   "logo": "heimdall-light"
+  },
+  {
+   "id": "dashy",
+   "name": "Dashy",
+   "category": "Dashboards",
+   "description": "Highly customisable homepage for your homelab.",
+   "website": "https://dashy.to",
+   "icon": "dashboard",
+   "image": "lissy93/dashy:latest",
+   "web": 8080,
+   "ports": [
+    {
+     "container": 8080,
+     "host": 4000,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/app/user-data"
+   ]
+  },
+  {
+   "id": "flame",
+   "name": "Flame",
+   "category": "Dashboards",
+   "description": "Start page with bookmarks and app links.",
+   "website": "https://github.com/pawelmalak/flame",
+   "icon": "dashboard",
+   "image": "pawelmalak/flame:latest",
+   "web": 5005,
+   "ports": [
+    {
+     "container": 5005,
+     "host": 5005,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/app/data"
+   ],
+   "secrets": {
+    "PASSWORD": "password"
+   },
+   "login": {
+    "password": "PASSWORD",
+    "custom": true
+   }
+  },
+  {
+   "id": "uptime-kuma",
+   "name": "Uptime Kuma",
+   "category": "Monitoring",
+   "description": "Watches your sites and services and alerts you when they go down.",
+   "website": "https://uptime.kuma.pet",
+   "icon": "activity",
+   "image": "louislam/uptime-kuma:1",
+   "web": 3001,
+   "ports": [
+    {
+     "container": 3001,
+     "host": 3001,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/app/data"
+   ]
+  },
+  {
+   "id": "glances",
+   "name": "Glances",
+   "category": "Monitoring",
+   "description": "Detailed live system monitor in the browser.",
+   "website": "https://nicolargo.github.io/glances/",
+   "icon": "chart",
+   "image": "nicolargo/glances:latest-full",
+   "web": 61208,
+   "ports": [
+    {
+     "container": 61208,
+     "host": 61208,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [],
+   "env": {
+    "GLANCES_OPT": "-w",
+    "TZ": "{tz}"
+   },
+   "pid": "host",
+   "dockerSocket": true
+  },
+  {
+   "id": "dozzle",
+   "name": "Dozzle",
+   "category": "Monitoring",
+   "description": "Live logs of all your Docker containers.",
+   "website": "https://dozzle.dev",
+   "icon": "logs",
+   "image": "amir20/dozzle:latest",
+   "web": 8080,
+   "ports": [
+    {
+     "container": 8080,
+     "host": 8102,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [],
+   "dockerSocket": true
+  },
+  {
+   "id": "portainer",
+   "name": "Portainer",
+   "category": "Monitoring",
+   "description": "Full Docker management in the browser.",
+   "website": "https://www.portainer.io",
+   "icon": "package",
+   "image": "portainer/portainer-ce:lts",
+   "web": 9443,
+   "ports": [
+    {
+     "container": 9443,
+     "host": 9445,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/data"
+   ],
+   "scheme": "https",
+   "dockerSocket": true,
+   "notes": "Create the admin user within 5 minutes of installing, or restart it from Apps."
+  },
+  {
+   "id": "ntfy",
+   "name": "ntfy",
+   "category": "Monitoring",
+   "description": "Send push notifications to your phone from scripts.",
+   "website": "https://ntfy.sh",
+   "icon": "bell",
+   "image": "binwiederhier/ntfy:latest",
+   "web": 80,
+   "ports": [
+    {
+     "container": 80,
+     "host": 8100,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/var/cache/ntfy",
+    "/etc/ntfy"
+   ],
+   "command": [
+    "serve"
+   ],
+   "env": {
+    "TZ": "{tz}"
+   }
+  },
+  {
+   "id": "gotify",
+   "name": "Gotify",
+   "category": "Monitoring",
+   "description": "Simple server for sending and receiving notifications.",
+   "website": "https://gotify.net",
+   "icon": "bell",
+   "image": "gotify/server:latest",
+   "web": 80,
+   "ports": [
+    {
+     "container": 80,
+     "host": 8101,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/app/data"
+   ],
+   "env": {
+    "TZ": "{tz}"
+   },
+   "notes": "Change the default password right away.",
+   "login": {
+    "user": "admin",
+    "default": "admin"
+   }
+  },
+  {
+   "id": "code-server",
+   "name": "code-server",
+   "category": "Development",
+   "description": "VS Code in your browser.",
+   "website": "https://coder.com/docs/code-server",
+   "icon": "code",
+   "image": "lscr.io/linuxserver/code-server:latest",
+   "web": 8443,
+   "ports": [
+    {
+     "container": 8443,
+     "host": 8445,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/config"
+   ],
+   "data": "/data",
+   "lsio": true,
+   "secrets": {
+    "PASSWORD": "password"
+   },
+   "login": {
+    "password": "PASSWORD",
+    "custom": true
+   }
+  },
+  {
+   "id": "gitea",
+   "name": "Gitea",
+   "category": "Development",
+   "description": "Lightweight self-hosted Git service.",
+   "website": "https://about.gitea.com",
+   "icon": "code",
+   "image": "gitea/gitea:latest",
+   "web": 3000,
+   "ports": [
+    {
+     "container": 3000,
+     "host": 3003,
+     "proto": "tcp"
+    },
+    {
+     "container": 22,
+     "host": 2222,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/data"
+   ],
+   "env": {
+    "USER_UID": "{puid}",
+    "USER_GID": "{pgid}"
+   },
+   "notes": "Finish the installer on the first visit (SQLite works out of the box)."
+  },
+  {
+   "id": "n8n",
+   "name": "n8n",
+   "category": "Development",
+   "description": "Workflow automation: connect apps and APIs with drag and drop.",
+   "website": "https://n8n.io",
+   "icon": "zap",
+   "image": "docker.n8n.io/n8nio/n8n:latest",
+   "web": 5678,
+   "ports": [
+    {
+     "container": 5678,
+     "host": 5678,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/home/node/.n8n"
+   ],
+   "owner": "1000:1000",
+   "env": {
+    "N8N_SECURE_COOKIE": "false",
+    "GENERIC_TIMEZONE": "{tz}",
+    "TZ": "{tz}"
+   }
+  },
+  {
+   "id": "node-red",
+   "name": "Node-RED",
+   "category": "Development",
+   "description": "Flow-based programming for IoT and automations.",
+   "website": "https://nodered.org",
+   "icon": "zap",
+   "image": "nodered/node-red:latest",
+   "web": 1880,
+   "ports": [
+    {
+     "container": 1880,
+     "host": 1880,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/data"
+   ],
+   "owner": "1000:1000",
+   "env": {
+    "TZ": "{tz}"
+   }
+  },
+  {
+   "id": "home-assistant",
+   "name": "Home Assistant",
+   "category": "Home automation",
+   "description": "Control your smart home, privately.",
+   "website": "https://www.home-assistant.io",
+   "icon": "home",
+   "image": "lscr.io/linuxserver/homeassistant:latest",
+   "web": 8123,
+   "ports": [],
+   "volumes": [
+    "/config"
+   ],
+   "network": "host",
+   "lsio": true
+  },
+  {
+   "id": "esphome",
+   "name": "ESPHome",
+   "category": "Home automation",
+   "description": "Program ESP32/ESP8266 boards for your smart home.",
+   "website": "https://esphome.io",
+   "icon": "cpu",
+   "image": "ghcr.io/esphome/esphome:latest",
+   "web": 6052,
+   "ports": [],
+   "volumes": [
+    "/config"
+   ],
+   "network": "host",
+   "env": {
+    "TZ": "{tz}"
+   }
+  },
+  {
+   "id": "minecraft",
+   "name": "Minecraft server",
+   "category": "Games",
+   "description": "Java Edition Minecraft server.",
+   "website": "https://github.com/itzg/docker-minecraft-server",
+   "icon": "gamepad",
+   "image": "itzg/minecraft-server:latest",
+   "web": null,
+   "ports": [
+    {
+     "container": 25565,
+     "host": 25565,
+     "proto": "tcp"
+    }
+   ],
+   "volumes": [
+    "/data"
+   ],
+   "env": {
+    "TYPE": "VANILLA",
+    "TZ": "{tz}",
+    "UID": "{puid}",
+    "GID": "{pgid}"
+   },
+   "inputs": [
+    {
+     "env": "EULA",
+     "label": "I accept the Minecraft EULA (https://aka.ms/MinecraftEULA)",
+     "type": "accept",
+     "value": "TRUE",
+     "required": true
+    }
+   ],
+   "notes": "Connect from Minecraft to <server-ip>:25565. Server settings are in its data folder (server.properties)."
+  },
+  {
+   "id": "duckdns",
+   "name": "DuckDNS",
+   "category": "Network",
+   "description": "Keeps a free yourname.duckdns.org address pointed at your home.",
+   "website": "https://www.duckdns.org",
+   "icon": "globe",
+   "image": "lscr.io/linuxserver/duckdns:latest",
+   "web": null,
+   "ports": [],
+   "volumes": [
+    "/config"
+   ],
+   "lsio": true,
+   "inputs": [
+    {
+     "env": "SUBDOMAINS",
+     "label": "Your DuckDNS subdomain(s), comma separated",
+     "required": true
+    },
+    {
+     "env": "TOKEN",
+     "label": "Your DuckDNS token",
+     "secret": true,
+     "required": true
+    }
+   ],
+   "notes": "No web page: it updates your address every 5 minutes. Check its logs to see it working."
+  }
+ ]
+}

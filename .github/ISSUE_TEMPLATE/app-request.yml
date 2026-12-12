@@ -1,0 +1,14 @@
+name: Add an app to the App Store
+description: Suggest a self-hosted app
+labels: [app-store]
+body:
+  - type: input
+    id: name
+    attributes: { label: App, placeholder: "e.g. Immich" }
+    validations: { required: true }
+  - type: input
+    id: image
+    attributes: { label: Docker image, placeholder: "e.g. ghcr.io/owner/app:latest" }
+  - type: textarea
+    id: why
+    attributes: { label: What it's for, description: "One sentence for the store, and anything special (ports, folders, first login)." }

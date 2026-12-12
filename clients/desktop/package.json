@@ -1,0 +1,98 @@
+{
+  "name": "homelab-app",
+  "productName": "Home Lab",
+  "version": "1.0.0",
+  "description": "Home Lab for your desktop: your home server's dashboard in its own window",
+  "author": {
+    "name": "Home Lab contributors",
+    "email": "homelab@users.noreply.github.com"
+  },
+  "homepage": "https://github.com/XyPeRNuB/HomeLab",
+  "license": "MIT",
+  "main": "main.js",
+  "private": true,
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --linux --x64"
+  },
+  "devDependencies": {
+    "electron": "33.2.1",
+    "electron-builder": "25.1.8"
+  },
+  "build": {
+    "appId": "app.homelab.client",
+    "productName": "Home Lab",
+    "files": [
+      "main.js",
+      "preload.js",
+      "connect.js",
+      "setup.html",
+      "Inter.woff2",
+      "defaults.json",
+      "assets/**"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "portable",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Home Lab",
+      "runAfterFinish": true,
+      "artifactName": "HomeLab-Setup-${version}.exe"
+    },
+    "portable": {
+      "artifactName": "HomeLab-Portable-${version}.exe"
+    },
+    "linux": {
+      "target": [
+        {
+          "target": "AppImage",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "pacman",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "deb",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "category": "Network",
+      "synopsis": "Home Lab dashboard",
+      "executableName": "homelab-app",
+      "artifactName": "HomeLab-${version}-${arch}.${ext}",
+      "desktop": {
+        "entry": {
+          "Name": "Home Lab",
+          "Comment": "Your home server dashboard",
+          "StartupWMClass": "Home Lab"
+        }
+      }
+    }
+  }
+}

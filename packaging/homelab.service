@@ -1,0 +1,21 @@
+[Unit]
+Description=Home Lab dashboard and app store
+Documentation=https://github.com/XyPeRNuB/HomeLab
+After=network-online.target docker.service
+Wants=network-online.target
+ConditionPathExists=/etc/homelab/config.json
+
+[Service]
+User=homelab
+Group=homelab
+ExecStart=/opt/homelab/venv/bin/python /opt/homelab/server/serve.py
+Restart=always
+RestartSec=3
+Environment=PYTHONUNBUFFERED=1
+# The root helper runs through sudo inside this service, so no sandboxing that would hide
+# /etc, /home or /srv from it (it edits the config and makes app folders there).
+NoNewPrivileges=false
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

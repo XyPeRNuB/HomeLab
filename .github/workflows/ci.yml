@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint and checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Python compiles (3.12 here; the install test covers 3.9 to 3.14)
+        run: python -m py_compile server/main.py server/serve.py lib/helper bin/homelab scripts/check-catalog.py
+      - name: Ruff (errors only)
+        run: pip install ruff && ruff check --select E9,F63,F7,F82,F401,F811,F821 server lib/helper bin/homelab scripts
+      - name: ShellCheck
+        run: shellcheck -S warning install.sh tests/install/*.sh scripts/*.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Page script parses
+        run: node --check server/static/app.js
+      - name: App Store catalog
+        run: python scripts/check-catalog.py
+
+  install:
+    name: Install on ${{ matrix.image }}
+    needs: lint
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - debian:12
+          - debian:13
+          - ubuntu:22.04
+          - ubuntu:24.04
+          - archlinux:latest
+          - fedora:latest
+          - rockylinux/rockylinux:9
+          - almalinux:9
+          - opensuse/tumbleweed
+          - opensuse/leap:15.6
+    steps:
+      - uses: actions/checkout@v4
+      - run: tests/install/test-distros.sh "${{ matrix.image }}"
+
+  store:
+    name: App Store end to end
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: tests/install/store-e2e.sh
+
+  desktop:
+    name: Desktop app builds
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - working-directory: clients/desktop
+        run: npm install --no-audit --no-fund && npx electron-builder --linux AppImage --x64 --publish never
+
+  android:
+    name: Android app builds
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - working-directory: clients/android
+        run: ./gradlew --no-daemon assembleDebug lintDebug

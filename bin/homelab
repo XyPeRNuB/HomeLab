@@ -1,0 +1,575 @@
+#!/usr/bin/env python3
+"""homelab: set up and manage Home Lab.
+
+  sudo homelab setup             first-time setup (login, port, data folder, HTTPS) and start it
+  sudo homelab passwd [NAME]     add a login or change a password
+  sudo homelab remove-user NAME  remove a login
+  sudo homelab edit              edit /etc/homelab/config.json, then check it and restart
+  sudo homelab apply             check the config and restart (after editing it by hand)
+  sudo homelab install-docker    install Docker for the App Store
+  sudo homelab update            update Home Lab to the latest version
+  sudo homelab uninstall         remove Home Lab (add --purge to also delete settings and app data)
+       homelab info [--json]     addresses, logins and certificate fingerprint
+       homelab status            is it running?
+       homelab version
+
+Setup without questions (for scripts):
+  echo 'PASSWORD' | sudo homelab setup --yes --user NAME --password-stdin [--port 8443] [--data-dir /srv/media]
+"""
+import base64
+import getpass
+import grp
+import hashlib
+import ipaddress
+import json
+import os
+import pwd
+import re
+import secrets
+import shutil
+import socket
+import subprocess
+import sys
+from pathlib import Path
+
+PREFIX = Path("/opt/homelab")
+ETC = Path(os.environ.get("HOMELAB_ETC", "/etc/homelab"))
+CONFIG = ETC / "config.json"
+TLS = ETC / "tls"
+STATE = Path("/var/lib/homelab")
+SERVICE_USER = "homelab"
+UNIT_RE = re.compile(r"^[A-Za-z0-9@._:-]+$")
+APP_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
+USER_RE = re.compile(r"^[A-Za-z0-9._@-]{1,32}$")
+REAL_FS = {"ext4", "ext3", "xfs", "btrfs", "f2fs", "zfs", "bcachefs", "ntfs3", "ntfs", "exfat", "jfs", "reiserfs", "vfat", "fuseblk"}
+
+# services worth showing in Apps when they exist: unit -> (id, name, icon, about, may be stopped from the web)
+KNOWN_SERVICES = {
+    "jellyfin": ("jellyfin", "Jellyfin", "film", "Movies and shows", True),
+    "plexmediaserver": ("plex", "Plex", "film", "Media server", True),
+    "emby-server": ("emby", "Emby", "film", "Media server", True),
+    "navidrome": ("navidrome", "Navidrome", "music", "Music server", True),
+    "smb": ("samba", "Samba", "drive", "Windows file sharing", True),
+    "smbd": ("samba", "Samba", "drive", "Windows file sharing", True),
+    "nfs-server": ("nfs", "NFS server", "drive", "Network file sharing", True),
+    "transmission": ("transmission", "Transmission", "down", "Torrents", True),
+    "transmission-daemon": ("transmission", "Transmission", "down", "Torrents", True),
+    "deluged": ("deluge", "Deluge", "down", "Torrents", True),
+    "sonarr": ("sonarr", "Sonarr", "tv", "TV downloads", True),
+    "radarr": ("radarr", "Radarr", "film", "Movie downloads", True),
+    "prowlarr": ("prowlarr", "Prowlarr", "search", "Indexer manager", True),
+    "lidarr": ("lidarr", "Lidarr", "music", "Music downloads", True),
+    "bazarr": ("bazarr", "Bazarr", "captions", "Subtitles", True),
+    "nginx": ("nginx", "nginx", "globe", "Web server", True),
+    "caddy": ("caddy", "Caddy", "globe", "Web server", True),
+    "httpd": ("apache", "Apache", "globe", "Web server", True),
+    "apache2": ("apache", "Apache", "globe", "Web server", True),
+    "cups": ("cups", "Printing", "package", "Printer sharing", True),
+    "fail2ban": ("fail2ban", "fail2ban", "shield", "Blocks repeated bad logins", True),
+    "cloudflared": ("cloudflared", "Cloudflare Tunnel", "cloud", "Public web addresses", False),
+    "tailscaled": ("tailscale", "Tailscale", "network", "Remote access (don't stop it from afar!)", False),
+    "sshd": ("ssh", "SSH", "shield", "Remote login (don't stop it from afar!)", False),
+    "ssh": ("ssh", "SSH", "shield", "Remote login (don't stop it from afar!)", False),
+    "docker": ("docker", "Docker", "package", "Runs the App Store apps", False),
+}
+
+
+def die(msg, code=1):
+    print(f"homelab: {msg}", file=sys.stderr)
+    sys.exit(code)
+
+
+def need_root():
+    if os.geteuid() != 0:
+        die("run this with sudo")
+
+
+def run(cmd, check=True, **kw):
+    return subprocess.run(cmd, check=check, text=True, capture_output=True, **kw)
+
+
+def out(cmd):
+    """stdout of a command, or "" if it isn't installed or fails."""
+    try:
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=30).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return ""
+
+
+def tty():
+    return sys.stdin.isatty()
+
+
+# The installer's own screen sets HOMELAB_TUI=1: the same questions, styled to match it.
+TUI = os.environ.get("HOMELAB_TUI") == "1" and sys.stdout.isatty()
+ACC, TEAL, DIM, BOLD, RED, OFF = (("\033[38;5;105m", "\033[38;5;43m", "\033[38;5;244m", "\033[1m", "\033[38;5;203m", "\033[0m")
+                                  if TUI else ("",) * 6)
+
+
+def prompt(q, hint=""):
+    if TUI:
+        return f"  {ACC}?{OFF} {BOLD}{q}{OFF}{f' {DIM}({hint}){OFF}' if hint else ''} {ACC}›{OFF} "
+    return f"{q}{f' [{hint}]' if hint else ''}: "
+
+
+def note(msg, bad=False):
+    """A short line under a question (a problem, or what was found), wrapped to the screen."""
+    if not TUI:
+        print(f"  {msg}")
+        return
+    import textwrap
+    lead = f"    {RED}✗{OFF} " if bad else f"  {TEAL}✓{OFF} "
+    pad = 6 if bad else 4
+    width = max(30, min(shutil.get_terminal_size((80, 24)).columns, 70) - pad)
+    rows = textwrap.wrap(msg, width, break_on_hyphens=False) or [""]
+    print(lead + rows[0])
+    for row in rows[1:]:
+        print(" " * pad + row)
+
+
+def ask(q, default=""):
+    if not tty():
+        return default
+    a = input(prompt(q, default)).strip()
+    return a or default
+
+
+def yes(q, default=True):
+    if not tty():
+        return default
+    a = input(prompt(q, "Y/n" if default else "y/N")).strip().lower()
+    return default if not a else a.startswith("y")
+
+
+def opt(args, name, default=None):
+    if name in args:
+        i = args.index(name)
+        if i + 1 >= len(args):
+            die(f"{name} needs a value")
+        return args[i + 1]
+    return default
+
+
+# ------------------------------------------------------------ config ----
+def load():
+    try:
+        return json.loads(CONFIG.read_text())
+    except FileNotFoundError:
+        return {}
+    except PermissionError:
+        die("can't read the config: use sudo")
+
+
+def fix_perms():
+    try:
+        gid = grp.getgrnam(SERVICE_USER).gr_gid
+    except KeyError:
+        return
+    for p in (ETC, CONFIG, TLS, TLS / "cert.pem", TLS / "key.pem"):
+        if p.exists():
+            os.chown(p, 0, gid)
+            os.chmod(p, 0o750 if p.is_dir() else 0o640)
+
+
+def save(cfg):
+    ETC.mkdir(mode=0o750, parents=True, exist_ok=True)
+    tmp = CONFIG.with_name(".config.json.tmp")
+    tmp.write_text(json.dumps(cfg, indent=2) + "\n")
+    os.chmod(tmp, 0o640)
+    tmp.replace(CONFIG)
+    fix_perms()
+
+
+def hash_password(pw):
+    salt = secrets.token_bytes(16)
+    d = hashlib.scrypt(pw.encode(), salt=salt, n=2 ** 15, r=8, p=1, maxmem=128 * 1024 * 1024, dklen=32)
+    return f"scrypt$32768$8$1${base64.b64encode(salt).decode()}${base64.b64encode(d).decode()}"
+
+
+def read_password(user, from_stdin=False):
+    if from_stdin or not tty():
+        pw = sys.stdin.readline().rstrip("\n")
+    else:
+        while True:
+            pw = getpass.getpass(prompt(f"Password for {user}", "8+ characters"))
+            if len(pw) < 8:
+                note("Too short: at least 8 characters.", bad=True)
+                continue
+            if getpass.getpass(prompt("Same password again")) != pw:
+                note("They don't match; once more.", bad=True)
+                continue
+            break
+    if len(pw) < 8:
+        die("the password needs at least 8 characters")
+    return pw
+
+
+def validate(cfg):
+    problems = []
+    if not cfg.get("users"):
+        problems.append("no logins: run `sudo homelab passwd`")
+    for u, h in (cfg.get("users") or {}).items():
+        if not USER_RE.match(u) or not str(h).startswith("scrypt$"):
+            problems.append(f"login {u!r} looks broken: set it again with `sudo homelab passwd {u}`")
+    ids = []
+    for a in cfg.get("apps") or []:
+        ids.append(a.get("id"))
+        if not APP_ID_RE.match(str(a.get("id", ""))):
+            problems.append(f"app id {a.get('id')!r}: use lowercase letters, digits, - and _")
+        if a.get("kind") not in ("systemd", "docker"):
+            problems.append(f"app {a.get('id')}: kind must be \"systemd\" or \"docker\"")
+        if not UNIT_RE.match(str(a.get("target", ""))):
+            problems.append(f"app {a.get('id')}: target {a.get('target')!r} isn't a valid service/container name")
+    if len(ids) != len(set(ids)):
+        problems.append("two apps have the same id")
+    for t in cfg.get("tasks") or []:
+        if not APP_ID_RE.match(str(t.get("id", ""))) or not UNIT_RE.match(str(t.get("unit", ""))):
+            problems.append(f"task {t.get('id')!r}: needs a simple id and a systemd unit")
+    port = cfg.get("port", 8443)
+    if not isinstance(port, int) or not 1 <= port <= 65535:
+        problems.append("port must be a number from 1 to 65535")
+    for k in ("cert", "key"):
+        if not Path((cfg.get("tls") or {}).get(k, "/nonexistent")).exists():
+            problems.append(f"HTTPS {k} file missing: run `sudo homelab setup` to make one")
+    return problems
+
+
+# ----------------------------------------------------------- detection ----
+def host_ips():
+    ips = []
+    for line in out(["ip", "-o", "addr", "show", "scope", "global"]).splitlines():
+        parts = line.split()
+        if len(parts) > 3 and not parts[1].startswith(("docker", "br-", "veth", "virbr", "lxc", "podman")):
+            ips.append((parts[1], parts[3].split("/")[0]))
+    return ips
+
+
+def detect_disks():
+    seen, disks = set(), []
+    for line in Path("/proc/mounts").read_text().splitlines():
+        dev, mnt, fs = line.split()[:3]
+        mnt = mnt.replace("\\040", " ")
+        if fs not in REAL_FS or mnt.startswith(("/boot", "/efi", "/snap", "/var/lib/docker", "/run", "/proc", "/sys", "/var/lib/containers")):
+            continue
+        try:
+            st = os.statvfs(mnt)
+        except OSError:
+            continue
+        key = (dev, st.f_blocks)
+        if key in seen:
+            continue
+        seen.add(key)
+        label = "System" if mnt == "/" else (Path(mnt).name.replace("-", " ").replace("_", " ").title() or mnt)
+        disks.append({"label": label, "path": mnt})
+    disks.sort(key=lambda d: (d["path"] != "/", d["path"]))
+    return disks or [{"label": "System", "path": "/"}]
+
+
+def detect_apps():
+    apps, ids = [], set()
+    units = out(["systemctl", "list-unit-files", "--type=service", "--no-legend", "--no-pager"])
+    names = {l.split()[0].removesuffix(".service") for l in units.splitlines() if l.strip()}
+    for unit, (aid, name, icon, about, can_stop) in KNOWN_SERVICES.items():
+        if unit in names and aid not in ids:
+            ids.add(aid)
+            app = {"id": aid, "name": name, "kind": "systemd", "target": unit, "about": about, "icon": icon}
+            if not can_stop:
+                app["noStop"] = True
+            apps.append(app)
+    if shutil.which("docker"):
+        ps = out(["docker", "ps", "-a", "--format", "{{.Names}}\t{{.Labels}}"])
+        for line in ps.splitlines():
+            name, _, labels = line.partition("\t")
+            if "homelab.managed=true" in labels or not name:
+                continue
+            aid = re.sub(r"[^a-z0-9_-]", "-", name.lower()).strip("-") or "container"
+            while aid in ids:
+                aid += "-c"
+            ids.add(aid)
+            apps.append({"id": aid, "name": name, "kind": "docker", "target": name, "about": "Docker container", "icon": "package"})
+    return apps
+
+
+def timezone():
+    try:
+        return str(Path("/etc/localtime").resolve()).split("zoneinfo/", 1)[1]
+    except (OSError, IndexError):
+        try:
+            return Path("/etc/timezone").read_text().strip() or "UTC"
+        except OSError:
+            return "UTC"
+
+
+# ---------------------------------------------------------------- TLS ----
+def make_cert():
+    TLS.mkdir(mode=0o750, parents=True, exist_ok=True)
+    host = socket.gethostname()
+    sans = [f"DNS:{host}", f"DNS:{host}.local", "DNS:localhost", "IP:127.0.0.1"]
+    for _, ip in host_ips():
+        try:
+            ipaddress.ip_address(ip)
+            sans.append(f"IP:{ip}")
+        except ValueError:
+            pass
+    run(["openssl", "req", "-x509", "-newkey", "ec", "-pkeyopt", "ec_paramgen_curve:prime256v1", "-nodes",
+         "-keyout", str(TLS / "key.pem"), "-out", str(TLS / "cert.pem"), "-days", "3650",
+         "-subj", f"/CN={host} Home Lab", "-addext", "subjectAltName=" + ",".join(dict.fromkeys(sans))])
+    fix_perms()
+
+
+def fingerprint(cert):
+    der = subprocess.run(["openssl", "x509", "-in", str(cert), "-outform", "DER"], capture_output=True, check=True).stdout
+    h = hashlib.sha256(der).hexdigest().upper()
+    return ":".join(h[i:i + 2] for i in range(0, len(h), 2))
+
+
+# ------------------------------------------------------------- service ----
+def systemd_running():
+    return Path("/run/systemd/system").exists()
+
+
+def restart():
+    if not systemd_running():
+        print("(no systemd running here: start Home Lab yourself)")
+        return
+    run(["systemctl", "enable", "homelab.service"], check=False)
+    r = run(["systemctl", "restart", "homelab.service"], check=False)
+    if r.returncode:
+        die("homelab.service didn't start: see `journalctl -u homelab -n 50`")
+
+
+def apply(cfg, start=True):
+    problems = validate(cfg)
+    if problems:
+        die("the config has problems:\n  - " + "\n  - ".join(problems))
+    fix_perms()
+    if start:
+        restart()
+
+
+def info_data(cfg):
+    port = cfg.get("port", 8443)
+    urls = []
+    for dev, ip in host_ips():
+        try:
+            a = ipaddress.ip_address(ip)
+        except ValueError:
+            continue
+        ts = dev.startswith("tailscale")
+        if a.version == 4 or ts:
+            urls.append({"url": f"https://{f'[{ip}]' if a.version == 6 else ip}:{port}", "tailscale": ts})
+    cert = (cfg.get("tls") or {}).get("cert")
+    return {"name": cfg.get("name") or "Home Lab", "port": port, "urls": urls, "users": list(cfg.get("users") or {}),
+            "fingerprint": fingerprint(cert) if cert and Path(cert).exists() else None}
+
+
+def info(cfg):
+    d = info_data(cfg)
+    print(f"\n{d['name']} is reachable at:")
+    for u in d["urls"]:
+        print(f"  {u['url']}{'   (Tailscale: use this one away from home)' if u['tailscale'] else ''}")
+    if not d["urls"]:
+        print(f"  https://<this server's IP>:{d['port']}")
+    print(f"\nLogins: {', '.join(d['users']) or '(none yet: sudo homelab passwd)'}")
+    if d["fingerprint"]:
+        print("\nCertificate fingerprint (SHA-256). Browsers warn once and the apps show it the first time;")
+        print("check it matches before you trust it:")
+        print(f"  {d['fingerprint']}")
+    print()
+
+
+# ------------------------------------------------------------ commands ----
+def cmd_setup(args):
+    need_root()
+    try:
+        pwd.getpwnam(SERVICE_USER)
+    except KeyError:
+        die("Home Lab isn't installed properly (no 'homelab' user): run the installer again")
+    auto = "--yes" in args
+    if auto and not tty() and "--password-stdin" not in args and not load().get("users"):
+        die("--yes needs --user and --password-stdin for the first login")
+    cfg = load()
+    first = not cfg
+    if not TUI:
+        print("Home Lab setup\n")
+    cfg.setdefault("name", "Home Lab")
+    cfg.setdefault("listen", "0.0.0.0")
+    port = opt(args, "--port") or (str(cfg.get("port", 8443)) if auto else ask("Port for Home Lab", str(cfg.get("port", 8443))))
+    while TUI and not (port.isdigit() and 1 <= int(port) <= 65535):
+        note("A number from 1 to 65535, please.", bad=True)
+        port = ask("Port for Home Lab", str(cfg.get("port", 8443)))
+    if not port.isdigit() or not 1 <= int(port) <= 65535:
+        die("the port must be a number from 1 to 65535")
+    cfg["port"] = int(port)
+    cfg.setdefault("users", {})
+    user = opt(args, "--user")
+    if user or not cfg["users"] or (not auto and yes("Add or change a login?", default=False)):
+        user = user or ask("Your username for Home Lab", os.environ.get("SUDO_USER") or "admin")
+        while TUI and not USER_RE.match(user):
+            note("1–32 letters, digits, . _ @ or -", bad=True)
+            user = ask("Your username for Home Lab", os.environ.get("SUDO_USER") or "admin")
+        if not USER_RE.match(user):
+            die("usernames: 1–32 letters, digits, . _ @ or -")
+        cfg["users"][user] = hash_password(read_password(user, "--password-stdin" in args))
+    if first or "--detect" in args or (not auto and yes("Look for disks and services again?", default=False)):
+        cfg["disks"] = detect_disks()
+        found = detect_apps()
+        old = {a["id"]: a for a in cfg.get("apps", [])}
+        cfg["apps"] = [old.get(a["id"], a) for a in found] + [a for i, a in old.items() if i not in {f["id"] for f in found}]
+        if TUI:
+            note("Disks: " + ", ".join(d["label"] for d in cfg["disks"]))
+            note("Found and shown in Apps: " + (", ".join(a["name"] for a in cfg["apps"]) or "nothing yet (install apps from the App Store)"))
+        else:
+            print("Disks:   " + ", ".join(f"{d['label']} ({d['path']})" for d in cfg["disks"]))
+            print("Showing: " + (", ".join(a["name"] for a in cfg["apps"]) or "nothing yet (install apps from the App Store)"))
+    store = cfg.setdefault("store", {})
+    sudo_user = os.environ.get("SUDO_USER")
+    if sudo_user and sudo_user != "root" and "puid" not in store:
+        p = pwd.getpwnam(sudo_user)
+        store["puid"], store["pgid"] = p.pw_uid, p.pw_gid
+    store.setdefault("puid", 1000)
+    store.setdefault("pgid", 1000)
+    store.setdefault("tz", timezone())
+    data = opt(args, "--data-dir") or (store.get("dataDir") or "/srv/homelab" if auto else ask(
+        "Folder for media and downloads" if TUI else "Folder for your media and downloads (the App Store apps share it)",
+        store.get("dataDir") or "/srv/homelab"))
+    while TUI and (not data.startswith("/") or data.rstrip("/") in ("", "/etc", "/usr", "/var", "/home", "/root", "/boot")):
+        note("A full path like /srv/homelab or /mnt/storage/media, not a system folder.", bad=True)
+        data = ask("Folder for media and downloads", store.get("dataDir") or "/srv/homelab")
+    if not data.startswith("/") or data.rstrip("/") in ("", "/etc", "/usr", "/var", "/home", "/root", "/boot"):
+        die("pick a folder like /srv/homelab or /mnt/storage/media")
+    store["dataDir"] = os.path.normpath(data)
+    if not Path(store["dataDir"]).exists():
+        Path(store["dataDir"]).mkdir(parents=True)
+        os.chown(store["dataDir"], store["puid"], store["pgid"])
+    cfg.setdefault("power", {"reboot": True, "shutdown": True})
+    cfg.setdefault("tasks", [])
+    cfg.setdefault("network", {"exclude": []})
+    cfg["tls"] = {"cert": str(TLS / "cert.pem"), "key": str(TLS / "key.pem")}
+    if not (TLS / "cert.pem").exists() or ("--new-cert" in args) or (not auto and not first and yes("Make a new HTTPS certificate? (apps would have to trust it again)", default=False)):
+        make_cert()
+    save(cfg)
+    if TUI:
+        print(f"\n  {DIM}Starting Home Lab…{OFF}")
+    apply(cfg)
+    if TUI:
+        print(f"\033[1A\033[2K  {TEAL}✓{OFF} Home Lab is running")
+        return  # the installer shows the summary card
+    print("\nDone. Home Lab is running.")
+    info(cfg)
+
+
+def cmd_passwd(args):
+    need_root()
+    cfg = load() or die("not set up yet: run `sudo homelab setup`")
+    user = next((a for a in args if not a.startswith("-")), None) or ask("Username", os.environ.get("SUDO_USER") or "admin")
+    if not USER_RE.match(user):
+        die("usernames: 1–32 letters, digits, . _ @ or -")
+    cfg.setdefault("users", {})[user] = hash_password(read_password(user, "--password-stdin" in args))
+    save(cfg)
+    print(f"Saved the password for {user}. (No restart needed.)")
+
+
+def cmd_remove_user(args):
+    need_root()
+    cfg = load()
+    if not args or args[0] not in (cfg.get("users") or {}):
+        die("usage: homelab remove-user NAME (an existing login)")
+    if len(cfg["users"]) == 1:
+        die("that's the only login; add another first")
+    del cfg["users"][args[0]]
+    save(cfg)
+    print(f"Removed {args[0]}.")
+
+
+def cmd_apply(args):
+    need_root()
+    apply(load() or die("not set up yet: run `sudo homelab setup`"))
+    print("Checked and restarted.")
+
+
+def cmd_edit(args):
+    need_root()
+    if not CONFIG.exists():
+        die("not set up yet: run `sudo homelab setup`")
+    editor = os.environ.get("EDITOR") or shutil.which("nano") or shutil.which("vim") or shutil.which("vi") or die("set $EDITOR")
+    subprocess.call([editor, str(CONFIG)])
+    try:
+        cfg = json.loads(CONFIG.read_text())
+    except json.JSONDecodeError as e:
+        die(f"the config isn't valid JSON any more ({e}). Fix it with `sudo homelab edit`.")
+    apply(cfg)
+    print("Checked and restarted.")
+
+
+def cmd_info(args):
+    cfg = load()
+    if not cfg:
+        die("not set up yet: run `sudo homelab setup`")
+    if "--json" in args:
+        print(json.dumps(info_data(cfg)))
+        return
+    info(cfg)
+
+
+def cmd_status(args):
+    r = out(["systemctl", "is-active", "homelab.service"]).strip()
+    print(f"homelab.service: {r or 'unknown'}")
+    print(f"docker.service:  {out(['systemctl', 'is-active', 'docker.service']).strip() or 'not installed'}")
+    sys.exit(0 if r == "active" else 3)
+
+
+def cmd_version(args):
+    try:
+        print(f"Home Lab {(PREFIX / 'VERSION').read_text().strip()}")
+    except OSError:
+        print("Home Lab (unknown version)")
+
+
+def installer(*flags):
+    need_root()
+    script = PREFIX / "install.sh"
+    if not script.exists():
+        die("the installer is missing; download it again from GitHub")
+    sys.exit(subprocess.call(["bash", str(script), *flags]))
+
+
+def cmd_install_docker(args):
+    installer("--docker-only")
+
+
+def cmd_update(args):
+    """Fetch the newest installer from GitHub and run it in update mode (keeps your settings)."""
+    need_root()
+    repo = (PREFIX / "REPO").read_text().strip() if (PREFIX / "REPO").exists() else "XyPeRNuB/HomeLab"
+    ref = opt(args, "--ref", "main")
+    url = f"https://raw.githubusercontent.com/{repo}/{ref}/install.sh"
+    print(f"Updating from {url}")
+    sh = subprocess.run(["curl", "-fsSL", url], capture_output=True)
+    if sh.returncode:
+        die("couldn't download the installer (check the internet connection)")
+    sys.exit(subprocess.run(["bash", "-s", "--", "--update", "--ref", ref], input=sh.stdout).returncode)
+
+
+def cmd_uninstall(args):
+    installer("--uninstall", *(["--purge"] if "--purge" in args else []), *(["--yes"] if "--yes" in args else []))
+
+
+COMMANDS = {"setup": cmd_setup, "passwd": cmd_passwd, "remove-user": cmd_remove_user, "apply": cmd_apply, "edit": cmd_edit,
+            "info": cmd_info, "status": cmd_status, "version": cmd_version, "install-docker": cmd_install_docker,
+            "update": cmd_update, "uninstall": cmd_uninstall}
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help", "help"):
+        print(__doc__.strip())
+        sys.exit(0)
+    if sys.argv[1] not in COMMANDS:
+        print(__doc__.strip())
+        sys.exit(1)
+    try:
+        COMMANDS[sys.argv[1]](sys.argv[2:])
+    except KeyboardInterrupt:
+        print()
+        sys.exit(130)
+    except subprocess.CalledProcessError as e:
+        die(f"{' '.join(map(str, e.cmd))} failed:\n{e.stderr or e.stdout}")

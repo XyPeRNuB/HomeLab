@@ -1,0 +1,16 @@
+__pycache__/
+*.pyc
+.venv/
+venv/
+node_modules/
+dist/
+dist-general/
+build/*.aside
+clients/android/.gradle/
+clients/android/build/
+clients/android/app/build/
+clients/android/local.properties
+*.keystore
+*.jks
+.DS_Store
+clients/android/.kotlin/

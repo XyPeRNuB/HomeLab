@@ -1,0 +1,289 @@
+<!doctype html>
+<!-- Home Lab app: connect / settings / offline / certificate screen. Shared by the Windows and Android apps. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self' file:; img-src data:">
+<title>Home Lab</title>
+<style>
+@font-face { font-family: 'Inter'; src: url('Inter.woff2') format('woff2'); font-weight: 100 900; }
+:root {
+  color-scheme: dark;
+  --bg: #0a0b0f; --card: #12141a; --card-2: #171a21; --card-3: #1d2029;
+  --line: rgba(255, 255, 255, .07); --line-2: rgba(255, 255, 255, .12);
+  --text: #eceef3; --text-2: #a7acba; --text-3: #8a8f9e;
+  --accent: #8b8aff; --accent-2: #6d6cf6; --accent-bg: rgba(139, 138, 255, .14);
+  --good: #3ddc97; --warn: #f5b942; --warn-bg: rgba(245, 185, 66, .13); --bad: #ff6b6b; --bad-bg: rgba(255, 107, 107, .12);
+  --sans: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text); }
+body {
+  font: 14px/1.5 var(--sans); -webkit-font-smoothing: antialiased; min-height: 100vh;
+  display: grid; place-items: center; padding: max(24px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left));
+  background: radial-gradient(800px 400px at 70% -100px, rgba(109, 108, 246, .2), transparent 70%),
+              radial-gradient(600px 340px at 20% -140px, rgba(0, 168, 136, .12), transparent 70%), var(--bg);
+}
+.wrap { width: min(440px, 100%); display: grid; gap: 18px; animation: in .35s cubic-bezier(.2, .7, .2, 1); }
+@keyframes in { from { opacity: 0; transform: translateY(10px); } }
+.brand { display: flex; align-items: center; gap: 14px; }
+.brand svg { width: 52px; height: 52px; flex: none; filter: drop-shadow(0 8px 20px rgba(109, 108, 246, .55)); }
+.brand h1 { margin: 0; font-size: 22px; letter-spacing: -.02em; line-height: 1.2; }
+.brand p { margin: 2px 0 0; color: var(--text-2); }
+.card { background: linear-gradient(180deg, rgba(255, 255, 255, .025), transparent 120px), var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 20px; display: grid; gap: 14px; box-shadow: 0 20px 50px -24px rgba(0, 0, 0, .9); }
+.field { display: grid; gap: 6px; }
+.field label { font-size: 13px; color: var(--text-2); font-weight: 500; display: flex; justify-content: space-between; gap: 8px; }
+.field label small { color: var(--text-3); font-weight: 400; }
+input {
+  height: 44px; padding: 0 14px; border-radius: 10px; border: 1px solid var(--line-2); background: var(--bg); color: var(--text);
+  font: inherit; font-size: 15px; outline: none; width: 100%; transition: border-color .15s, box-shadow .15s;
+}
+input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-bg); }
+input.mono { font-family: var(--mono); font-size: 14px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+@media (max-width: 420px) { .row2 { grid-template-columns: 1fr; } }
+.btns { display: flex; gap: 10px; flex-wrap: wrap; }
+button {
+  height: 44px; padding: 0 18px; border-radius: 11px; border: 1px solid var(--line-2); background: var(--card-2); color: var(--text);
+  font: inherit; font-size: 14.5px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  transition: background-color .15s, border-color .15s, transform .1s, opacity .15s;
+}
+button:hover { background: var(--card-3); }
+button:active:not(:disabled) { transform: translateY(1px); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.primary { flex: 1; background: linear-gradient(180deg, #8f8eff, var(--accent-2)); border-color: transparent; color: #fff; box-shadow: 0 6px 18px -8px rgba(109, 108, 246, .9), inset 0 1px 0 rgba(255, 255, 255, .2); }
+button.primary:hover { background: linear-gradient(180deg, #9d9cff, #7b7aff); }
+button.danger { color: var(--bad); }
+button:disabled { opacity: .55; cursor: default; }
+.spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .35); border-top-color: #fff; animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.msg { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 11px; font-size: 13.5px; }
+.msg svg { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+.msg.bad { background: var(--bad-bg); color: #ffb1b1; } .msg.bad svg { color: var(--bad); }
+.msg.warn { background: var(--warn-bg); color: #ffe0a3; } .msg.warn svg { color: var(--warn); }
+.msg.info { background: var(--accent-bg); color: #d4d3ff; } .msg.info svg { color: var(--accent); }
+.msg b { color: #fff; }
+.hint { color: var(--text-3); font-size: 12.5px; margin: 0; }
+.tried { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.tried li { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--card-2); border: 1px solid var(--line); font-size: 13px; }
+.tried li span:first-of-type { flex: 1; min-width: 0; }
+.tried b { display: block; font-weight: 600; }
+.tried small { color: var(--text-3); font-family: var(--mono); font-size: 12px; overflow-wrap: anywhere; }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--text-3); flex: none; }
+.dot.bad { background: var(--bad); } .dot.good { background: var(--good); }
+.res { color: var(--text-2); font-size: 12.5px; white-space: nowrap; }
+.fp { font-family: var(--mono); font-size: 12px; color: var(--text-2); background: var(--bg); border: 1px solid var(--line); border-radius: 9px; padding: 10px 12px; overflow-wrap: anywhere; line-height: 1.6; }
+.big { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 16px; background: var(--card-3); color: var(--text-2); }
+.big.bad { background: var(--bad-bg); color: var(--bad); } .big.warn { background: var(--warn-bg); color: var(--warn); }
+.big svg { width: 26px; height: 26px; }
+h2 { margin: 0; font-size: 18px; letter-spacing: -.01em; }
+.sub { margin: -6px 0 0; color: var(--text-2); }
+.conn { display: flex; gap: 16px; align-items: center; }
+.big-spin { width: 28px; height: 28px; border-width: 3px; border-color: rgba(139, 138, 255, .25); border-top-color: var(--accent); }
+.foot { text-align: center; color: var(--text-3); font-size: 12px; }
+.foot a { color: var(--text-2); }
+[hidden] { display: none !important; }
+svg.ic { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.eye { position: relative; }
+.eye input { padding-right: 46px; }
+.eye button { position: absolute; right: 4px; top: 4px; height: 36px; width: 38px; padding: 0; background: transparent; border: 0; color: var(--text-3); }
+.eye button:hover { color: var(--text); background: transparent; }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="brand">
+    <svg viewBox="0 0 512 512" aria-hidden="true"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#9493ff"/><stop offset=".55" stop-color="#6d6cf6"/><stop offset="1" stop-color="#00a888"/></linearGradient></defs><rect x="16" y="16" width="480" height="480" rx="112" fill="url(#g)"/><path d="M176 150v212M336 150v212M176 256h160" fill="none" stroke="#fff" stroke-width="52" stroke-linecap="round"/></svg>
+    <div><h1>Home Lab</h1><p id="tagline">Connect to your home server</p></div>
+  </div>
+
+  <!-- connecting -->
+  <section class="card" id="connecting" hidden>
+    <div class="conn"><span class="spin big-spin" aria-hidden="true"></span><div><h2>Connecting…</h2><p class="sub" style="margin:2px 0 0">Trying your home network, then Tailscale</p></div></div>
+  </section>
+
+  <!-- connect / settings -->
+  <form class="card" id="setup" autocomplete="off" hidden>
+    <div class="msg bad" id="setup-err" role="alert" hidden><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 8v4M12 16h.01"/></svg><span></span></div>
+    <div class="field">
+      <label for="lan">Home address <small>used on your Wi-Fi</small></label>
+      <input id="lan" class="mono" inputmode="url" spellcheck="false" placeholder="https://192.168.1.20:8443">
+    </div>
+    <div class="field">
+      <label for="ts">Tailscale address <small>used away from home</small></label>
+      <input id="ts" class="mono" inputmode="url" spellcheck="false" placeholder="https://100.x.y.z:8443">
+    </div>
+    <div class="row2">
+      <div class="field"><label for="user">Username</label><input id="user" autocapitalize="none" spellcheck="false" autocomplete="username"></div>
+      <div class="field"><label for="pass">Password</label>
+        <div class="eye"><input id="pass" type="password" autocomplete="current-password"><button type="button" id="peek" aria-label="Show password"><svg class="ic" viewBox="0 0 24 24" width="18" height="18"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+      </div>
+    </div>
+    <p class="hint" id="pass-hint" hidden>Leave the password empty to keep the saved one.</p>
+    <div class="btns"><button type="button" id="cancel" hidden>Cancel</button><button class="primary" id="go" type="submit">Connect</button></div>
+    <p class="hint">The app tries your home address first and switches to Tailscale when you're away. Keep Tailscale switched on for this device when you're out.</p>
+  </form>
+
+  <!-- can't reach -->
+  <section class="card" id="offline" hidden>
+    <div class="big bad"><svg class="ic" viewBox="0 0 24 24"><path d="M12 20h.01M8.5 16.43a5 5 0 0 1 7 0M5 12.86a10 10 0 0 1 5.17-2.69M19 12.86a10 10 0 0 0-2.01-1.48M2 8.82a15 15 0 0 1 4.18-2.65M22 8.82a15 15 0 0 0-11.29-3.76M2 2l20 20"/></svg></div>
+    <h2>Can't reach your Home Lab</h2>
+    <p class="sub">Neither address answered.</p>
+    <ul class="tried" id="tried"></ul>
+    <p class="hint">Away from home? Check that Tailscale is switched on. At home, check the server is on and you're on your Wi-Fi.</p>
+    <div class="btns"><button type="button" id="off-settings">Settings</button><button class="primary" type="button" id="retry">Try again</button></div>
+    <p class="hint" id="auto"></p>
+  </section>
+
+  <!-- certificate changed -->
+  <section class="card" id="cert" hidden>
+    <div class="big warn"><svg class="ic" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="M12 8v4M12 16h.01"/></svg></div>
+    <h2 id="cert-title">The server's certificate changed</h2>
+    <p class="sub" id="cert-where"></p>
+    <div class="msg warn" id="cert-changed"><svg class="ic" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></svg><span>If you didn't change anything on the server, don't trust it: someone could be pretending to be your Home Lab. If you renewed the server's certificate, trust the new one.</span></div>
+    <div class="msg info" id="cert-first" hidden><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg><span>Your Home Lab made its own certificate, so the app asks you once. On the server run <b>homelab info</b> and check the fingerprint it prints matches this one. If it does, trust it: from then on the app only accepts this certificate.</span></div>
+    <div><p class="hint" style="margin-bottom:6px" id="fp-label">New certificate fingerprint (SHA-256)</p><div class="fp" id="fp"></div></div>
+    <div class="btns"><button type="button" id="cert-cancel">Cancel</button><button class="danger" type="button" id="trust">Trust the new certificate</button></div>
+  </section>
+
+  <p class="foot" id="foot"></p>
+</main>
+
+<script>
+// Bridge to the app: Windows (Electron preload) or Android (JavascriptInterface).
+const A = window.homelabSetup ? {
+  get: () => window.homelabSetup.getConfig(),
+  connect: (c) => window.homelabSetup.connect(c),
+  trust: () => window.homelabSetup.trustNewCert(),
+  cancel: () => window.homelabSetup.cancel(),
+} : window.HomeLabSetup ? {
+  get: async () => JSON.parse(window.HomeLabSetup.getConfig()),
+  connect: (c) => new Promise((res) => { window.__hlDone = res; window.HomeLabSetup.connect(JSON.stringify(c)) }),
+  trust: () => new Promise((res) => { window.__hlDone = res; window.HomeLabSetup.trustNewCert() }),
+  cancel: () => window.HomeLabSetup.cancel(),
+} : null
+
+const $ = (s, r = document) => r.querySelector(s)
+const show = (id) => ['setup', 'offline', 'cert', 'connecting'].forEach((k) => ($('#' + k).hidden = k !== id))
+const ROUTE = { home: 'Home Wi-Fi', tailscale: 'Tailscale' }
+const RESULT = { down: 'no answer', auth: 'wrong login', cert: 'certificate changed', ok: 'reachable', skipped: 'not set' }
+let cfg = {}
+let autoTimer = null
+
+function setBusy(btn, busy, label) {
+  btn.disabled = busy
+  btn.innerHTML = busy ? `<span class="spin" aria-hidden="true"></span>${label}` : label
+}
+function err(text) {
+  const e = $('#setup-err')
+  e.hidden = !text
+  $('span', e).textContent = text || ''
+}
+function normal(u) {
+  u = (u || '').trim().replace(/\/+$/, '')
+  if (u && !/^https?:\/\//i.test(u)) u = 'https://' + u
+  return u
+}
+
+function render(c) {
+  cfg = c
+  clearInterval(autoTimer)
+  $('#foot').textContent = `Home Lab ${c.version || ''} · ${({ android: 'Android', windows: 'Windows', linux: 'Linux', mac: 'macOS' })[c.platform] || ''}`
+  if (c.kind === 'connecting') { show('connecting'); $('#tagline').textContent = 'Starting'; return }
+  if (c.kind === 'down') return renderOffline(c)
+  if (c.kind === 'cert') return renderCert(c)
+  show('setup')
+  $('#tagline').textContent = c.kind === 'settings' ? 'Settings' : 'Connect to your home server'
+  $('#lan').value = c.lan || ''
+  $('#ts').value = c.ts || ''
+  $('#user').value = c.user || ''
+  $('#pass').value = ''
+  $('#pass').placeholder = c.hasPassword ? '•••••••• (saved)' : ''
+  $('#pass-hint').hidden = !c.hasPassword
+  $('#cancel').hidden = !(c.kind === 'settings' && c.canCancel)
+  err(c.kind === 'auth' ? 'The username or password was not accepted. Enter them again.' : c.message || '')
+  setBusy($('#go'), false, c.kind === 'settings' ? 'Save and connect' : 'Connect')
+  ;(c.user ? (c.hasPassword ? $('#go') : $('#pass')) : $('#user')).focus()
+}
+
+function renderOffline(c) {
+  show('offline')
+  $('#tagline').textContent = 'Not connected'
+  $('#tried').innerHTML = ''
+  for (const t of c.tried || []) {
+    const li = document.createElement('li')
+    li.innerHTML = '<i class="dot bad"></i><span><b></b><small></small></span><span class="res"></span>'
+    li.querySelector('b').textContent = ROUTE[t.route] || t.route
+    li.querySelector('small').textContent = t.base || 'not set'
+    li.querySelector('.res').textContent = RESULT[t.result] || t.result
+    $('#tried').append(li)
+  }
+  setBusy($('#retry'), false, 'Try again')
+  // try again by itself every 15 s while this screen is open
+  let n = 15
+  const tick = () => { $('#auto').textContent = `Trying again in ${n} s…`; if (n-- <= 0) retry() }
+  tick()
+  autoTimer = setInterval(tick, 1000)
+}
+
+function renderCert(c) {
+  show('cert')
+  const first = !!c.firstTime
+  $('#tagline').textContent = 'Check before you continue'
+  $('#cert-title').textContent = first ? 'Is this your server?' : "The server's certificate changed"
+  $('#cert-where').textContent = `${first ? 'First connection to' : 'At'} ${c.certBase || 'your server'}`
+  $('#cert-changed').hidden = first
+  $('#cert-first').hidden = !first
+  $('#fp-label').textContent = first ? 'Certificate fingerprint (SHA-256)' : 'New certificate fingerprint (SHA-256)'
+  $('#trust').textContent = first ? 'Trust this server' : 'Trust the new certificate'
+  $('#trust').classList.toggle('primary', first)
+  $('#trust').classList.toggle('danger', !first)
+  $('#fp').textContent = c.fingerprint || 'unknown'
+}
+
+async function handle(res) {
+  if (!res || res.ok) return // the app moves on to the dashboard by itself
+  render({ ...cfg, ...res })
+}
+
+async function retry() {
+  clearInterval(autoTimer)
+  $('#auto').textContent = ''
+  setBusy($('#retry'), true, 'Connecting…')
+  handle(await A.connect({ lan: cfg.lan, ts: cfg.ts, user: cfg.user, pass: '' }))
+}
+
+$('#setup').addEventListener('submit', async (e) => {
+  e.preventDefault()
+  const c = { lan: normal($('#lan').value), ts: normal($('#ts').value), user: $('#user').value.trim(), pass: $('#pass').value }
+  if (!c.lan && !c.ts) return err('Enter at least one address.')
+  if (!c.user) return err('Enter your username.')
+  if (!c.pass && !cfg.hasPassword) return err('Enter your password.')
+  err('')
+  // remember what was typed, so a failed try doesn't bring back the old values
+  cfg = { ...cfg, lan: c.lan, ts: c.ts, user: c.user, hasPassword: cfg.hasPassword || !!c.pass }
+  setBusy($('#go'), true, 'Connecting…')
+  handle(await A.connect(c))
+})
+$('#peek').addEventListener('click', () => {
+  const p = $('#pass')
+  p.type = p.type === 'password' ? 'text' : 'password'
+  $('#peek').setAttribute('aria-label', p.type === 'password' ? 'Show password' : 'Hide password')
+})
+$('#retry').addEventListener('click', retry)
+$('#off-settings').addEventListener('click', () => render({ ...cfg, kind: 'settings', canCancel: false, message: '' }))
+$('#cancel').addEventListener('click', () => A.cancel())
+$('#cert-cancel').addEventListener('click', () => render({ ...cfg, kind: 'settings', canCancel: false, message: '' }))
+$('#trust').addEventListener('click', async () => {
+  setBusy($('#trust'), true, 'Connecting…')
+  handle(await A.trust())
+})
+
+if (A) A.get().then(render)
+else { show('setup'); err('This page only works inside the Home Lab app.') }
+</script>
+</body>
+</html>

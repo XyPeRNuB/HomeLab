@@ -1,0 +1,632 @@
+#!/usr/bin/python3 -I
+"""Home Lab root helper.
+
+The dashboard runs as the unprivileged `homelab` user. This is the one thing it
+may run as root (sudo rule written by the installer), and it only does these:
+
+  helper service start|stop|restart|enable|disable UNIT
+  helper task UNIT                       start a unit without waiting
+  helper power reboot|poweroff
+  helper appdirs APP_ID [--login]        create a store app's folders (prints "host<TAB>container" lines),
+                                         and its starting settings files (values as JSON on stdin);
+                                         --login also writes the login into settings that already exist
+  helper rmappdata APP_ID                delete a store app's folders
+  helper user set NAME                   password hash on stdin
+  helper user remove NAME
+  helper setting KEY JSON_VALUE          whitelisted settings only
+  helper pin on|off UNIT                 show a system service in Apps
+  helper tool install|update|remove ID   a command-line tool from tools.json (distro packages or an official binary)
+  helper tool check ID                   which package or file it would use here (installs nothing)
+
+Exit code 2 = refused (bad input), 1 = failed.
+"""
+import hashlib
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import urllib.request
+from pathlib import Path
+
+CONFIG = Path("/etc/homelab/config.json")
+APP_DIR = Path("/opt/homelab/server")
+APPS_DATA = Path("/var/lib/homelab/apps")
+SYSTEMCTL = shutil.which("systemctl", path="/usr/bin:/bin:/usr/sbin:/sbin") or "/usr/bin/systemctl"
+UNIT_RE = re.compile(r"^[A-Za-z0-9@._:-]{1,200}$")
+APP_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
+USER_RE = re.compile(r"^[A-Za-z0-9._@-]{1,32}$")
+HASH_RE = re.compile(r"^scrypt\$\d+\$\d+\$\d+\$[A-Za-z0-9+/=]+\$[A-Za-z0-9+/=]+$")
+# never touched from the web: the system's own plumbing
+PROTECTED = re.compile(r"^(systemd-|dbus|getty@|serial-getty@|user@|user-runtime-dir@|emergency|rescue|polkit|init\.scope)")
+TOOLS_FILE = APP_DIR / "tools.json"            # the tool list (root-owned, ships with Home Lab)
+TOOLS_STATE = Path("/etc/homelab/tools.json")  # what Home Lab installed, so it only ever removes that
+PKG_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9.+_-]{0,80}$")
+BIN_DEST_RE = re.compile(r"^/usr/local/bin/[a-z0-9][a-z0-9._-]{0,40}$")
+# Arch keeps Perl tools such as exiftool in vendor_perl (its login shells add it to PATH)
+TOOL_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:/usr/bin/vendor_perl:/usr/bin/site_perl"
+TOOL_ENV = {"PATH": TOOL_PATH, "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", "DEBIAN_FRONTEND": "noninteractive", "HOME": "/root"}
+FORBIDDEN_DATA = {"/", "/bin", "/boot", "/dev", "/etc", "/home", "/lib", "/lib64", "/opt", "/proc", "/root", "/run",
+                  "/sbin", "/sys", "/tmp", "/usr", "/var", "/var/lib", "/var/lib/homelab", "/srv", "/mnt", "/media"}
+
+
+def refuse(msg):
+    print(msg, file=sys.stderr)
+    sys.exit(2)
+
+
+def fail(msg):
+    print(msg, file=sys.stderr)
+    sys.exit(1)
+
+
+def load():
+    return json.loads(CONFIG.read_text())
+
+
+def save(cfg):
+    tmp = CONFIG.with_name(".config.json.tmp")
+    tmp.write_text(json.dumps(cfg, indent=2) + "\n")
+    st = CONFIG.stat()
+    os.chown(tmp, st.st_uid, st.st_gid)
+    os.chmod(tmp, 0o640)
+    tmp.replace(CONFIG)
+
+
+def unit_name(u):
+    u = u.removesuffix(".service")
+    if not UNIT_RE.match(u) or u.startswith("-"):
+        refuse("not a valid service name")
+    return u
+
+
+def systemctl(*args):
+    r = subprocess.run([SYSTEMCTL, *args], capture_output=True, text=True, timeout=110)
+    if r.returncode:
+        fail((r.stderr or r.stdout).strip() or "systemctl failed")
+
+
+def cmd_service(args):
+    if len(args) != 2 or args[0] not in ("start", "stop", "restart", "enable", "disable"):
+        refuse("usage: service start|stop|restart|enable|disable UNIT")
+    action, unit = args[0], unit_name(args[1])
+    if PROTECTED.match(unit):
+        refuse(f"{unit} is part of the system itself and can't be changed from Home Lab")
+    if unit == "homelab" and action != "restart":
+        refuse("Home Lab can only be restarted from here")
+    if action == "restart" and unit == "homelab":
+        systemctl("restart", "--no-block", "homelab.service")
+        return
+    systemctl(action, f"{unit}.service")  # enable/disable = start at boot or not
+
+
+def cmd_task(args):
+    if len(args) != 1:
+        refuse("usage: task UNIT")
+    unit = unit_name(args[0])
+    tasks = {t.get("unit", "").removesuffix(".service") for t in load().get("tasks", [])}
+    if unit not in tasks:
+        refuse("that isn't one of the tasks in the config")
+    systemctl("start", "--no-block", f"{unit}.service")
+
+
+def cmd_power(args):
+    if args not in (["reboot"], ["poweroff"]):
+        refuse("usage: power reboot|poweroff")
+    power = load().get("power", {})
+    if not power.get("reboot" if args[0] == "reboot" else "shutdown", True):
+        refuse("turned off in Settings")
+    systemctl(args[0])
+
+
+def store_settings(cfg):
+    s = cfg.get("store") or {}
+    return s.get("dataDir") or "/srv/homelab", int(s.get("puid", 1000)), int(s.get("pgid", 1000))
+
+
+def app_spec(app_id):
+    if not APP_ID_RE.match(app_id):
+        refuse("bad app id")
+    catalog = json.loads((APP_DIR / "catalog.json").read_text())["apps"]
+    spec = next((a for a in catalog if a["id"] == app_id), None)
+    if not spec:
+        refuse("not in the app store")
+    return spec
+
+
+def cmd_appdirs(args):
+    if len(args) not in (1, 2) or (len(args) == 2 and args[1] != "--login"):
+        refuse("usage: appdirs APP_ID [--login]")
+    spec = app_spec(args[0])
+    data_dir, puid, pgid = store_settings(load())
+    if spec.get("owner"):
+        uid, gid = (int(x) for x in spec["owner"].split(":"))
+    else:
+        uid, gid = puid, pgid
+    APPS_DATA.mkdir(parents=True, exist_ok=True)
+    os.chmod(APPS_DATA, 0o750)
+    try:
+        import grp
+        os.chown(APPS_DATA, 0, grp.getgrnam("homelab").gr_gid)
+    except KeyError:
+        pass
+    base = APPS_DATA / spec["id"]
+    base.mkdir(mode=0o755, exist_ok=True)
+    for container in spec.get("volumes", []):
+        d = base / (container.strip("/").replace("/", "-") or "root")
+        created = not d.exists()
+        d.mkdir(parents=True, exist_ok=True)
+        if created:
+            os.chown(d, uid, gid)
+        print(f"{d}\t{container}")
+    write_app_files(spec, base, uid, gid, force_login=len(args) == 2)
+    if spec.get("data"):
+        dd = Path(data_dir)
+        if str(dd) in FORBIDDEN_DATA or not dd.is_absolute():
+            fail(f"the data folder {dd} isn't allowed; pick another in Settings")
+        if not dd.exists():
+            dd.mkdir(parents=True)
+            os.chown(dd, puid, pgid)
+
+
+FILE_VALUE_RE = re.compile(r"^[A-Za-z0-9+/=:@._-]{1,400}$")
+FILE_PATH_RE = re.compile(r"^[A-Za-z0-9._-]+(/[A-Za-z0-9._-]+)*$")
+
+
+def ini_has(text, keys):
+    """Is any of these [section] key= set in the INI text?"""
+    section = None
+    for line in text.splitlines():
+        s = line.strip()
+        if s.startswith("[") and s.endswith("]"):
+            section = s[1:-1]
+        elif any(section == sec and s.startswith(key + "=") and s[len(key) + 1:].strip() for sec, key in keys):
+            return True
+    return False
+
+
+def ini_set(text, keys, value):
+    """Set one setting that may live under several names (old and new [section] key): the first name whose
+    section is in the file wins (else the first name), and the other names are removed."""
+    lines = text.splitlines()
+    sections = {ln.strip()[1:-1] for ln in lines if ln.strip().startswith("[") and ln.strip().endswith("]")}
+    target = next(((sec, key) for sec, key in keys if sec in sections), tuple(keys[0]))
+    out, section = [], None
+    for ln in lines:
+        s = ln.strip()
+        if s.startswith("[") and s.endswith("]"):
+            section = s[1:-1]
+        elif any(section == sec and s.startswith(key + "=") for sec, key in keys):
+            continue
+        out.append(ln)
+    line = f"{target[1]}={value}"
+    if target[0] in sections:
+        i = next(i for i, ln in enumerate(out) if ln.strip() == f"[{target[0]}]")
+        out.insert(i + 1, line)
+    else:
+        out += ["", f"[{target[0]}]", line]
+    return "\n".join(out) + "\n"
+
+
+def fill_values(text, values):
+    for k, v in values.items():
+        text = text.replace("{" + k + "}", str(v))
+    if re.search(r"\{[A-Za-z0-9_|]+\}", text):
+        refuse("the app's settings file needs a value that wasn't given")
+    return text
+
+
+def write_app_files(spec, base, uid, gid, force_login=False):
+    """An app's starting settings (e.g. qBittorrent's login and download folder), only if it has none yet.
+    For settings that exist: the login is written in when the person chose one (force_login), or when
+    there's no password at all (the app would make up a temporary one); anything else is kept."""
+    files = spec.get("files") or []
+    if not files:
+        return
+    try:
+        values = json.loads(sys.stdin.read() or "{}")
+    except ValueError:
+        refuse("bad values for the app's files")
+    for k, v in values.items():
+        if not re.fullmatch(r"[A-Za-z0-9_]{1,60}(\|[a-z0-9_]{1,30})?", str(k)) or not FILE_VALUE_RE.match(str(v)):
+            refuse("bad value for the app's files")
+    for f in files:
+        vol, rel = f.get("volume"), f.get("path", "")
+        if vol not in spec.get("volumes", []) or not FILE_PATH_RE.match(rel) or ".." in rel.split("/"):
+            refuse("bad file in the catalog")
+        text = fill_values("\n".join(f["lines"]) + "\n", values)
+        # walk down from the app's own folder without following links the app could have made
+        d = base / (vol.strip("/").replace("/", "-") or "root")
+        parts = rel.split("/")
+        for part in [None, *parts[:-1]]:
+            if part is not None:
+                d = d / part
+            if d.is_symlink():
+                refuse("an app folder is a link; not writing through it")
+            if not d.exists():
+                d.mkdir(mode=0o755)
+                os.chown(d, uid, gid)
+        target = d / parts[-1]
+        if target.is_symlink():
+            refuse("an app file is a link; not writing through it")
+        if target.exists():
+            sets = f.get("iniSet") or []
+            old = target.read_text(errors="replace")
+            if sets and (force_login or not ini_has(old, [tuple(k) for k in sets[-1]["keys"]])):
+                new = old
+                for item in sets:
+                    new = ini_set(new, [tuple(k) for k in item["keys"]], fill_values(item["value"], values))
+                tmp = target.with_name(f".{target.name}.homelab-new")
+                tmp.unlink(missing_ok=True)
+                fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+                with os.fdopen(fd, "w") as fh:
+                    fh.write(new)
+                os.chown(tmp, uid, gid)
+                tmp.replace(target)
+                print(f"#updated\t{vol}/{rel}")
+            else:
+                print(f"#kept\t{vol}/{rel}")
+            continue
+        fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+        with os.fdopen(fd, "w") as fh:
+            fh.write(text)
+        os.chown(target, uid, gid)
+        print(f"#seeded\t{vol}/{rel}")
+
+
+def cmd_rmappdata(args):
+    if len(args) != 1:
+        refuse("usage: rmappdata APP_ID")
+    app_id = args[0]
+    if not APP_ID_RE.match(app_id):
+        refuse("bad app id")
+    target = (APPS_DATA / app_id).resolve()
+    if target.parent != APPS_DATA.resolve():
+        refuse("bad path")
+    if target.exists():
+        shutil.rmtree(target)
+
+
+def cmd_user(args):
+    cfg = load()
+    users = cfg.setdefault("users", {})
+    if len(args) == 2 and args[0] == "set":
+        name = args[1]
+        if not USER_RE.match(name):
+            refuse("bad username")
+        h = sys.stdin.readline().strip()
+        if not HASH_RE.match(h):
+            refuse("bad password hash")
+        users[name] = h
+    elif len(args) == 2 and args[0] == "remove":
+        if args[1] not in users:
+            refuse("no such login")
+        if len(users) == 1:
+            refuse("that's the only login; add another first")
+        del users[args[1]]
+    else:
+        refuse("usage: user set NAME | user remove NAME")
+    save(cfg)
+
+
+def cmd_setting(args):
+    if len(args) != 2:
+        refuse("usage: setting KEY JSON_VALUE")
+    key, raw = args
+    try:
+        value = json.loads(raw)
+    except ValueError:
+        refuse("value must be JSON")
+    cfg = load()
+    if key == "name":
+        if not isinstance(value, str) or not 1 <= len(value.strip()) <= 40:
+            refuse("name: 1–40 characters")
+        cfg["name"] = value.strip()
+    elif key == "store.dataDir":
+        if not isinstance(value, str) or not value.startswith("/") or ".." in value.split("/"):
+            refuse("the data folder must be an absolute path")
+        v = os.path.normpath(value)
+        if v in FORBIDDEN_DATA or v.startswith(("/proc/", "/sys/", "/dev/", "/etc/", "/usr/", "/boot/", "/run/")):
+            refuse(f"{v} can't be the data folder; use something like /srv/media or /mnt/storage/media")
+        cfg.setdefault("store", {})["dataDir"] = v
+    elif key == "store.tz":
+        if not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_+/-]{1,64}", value) or not Path("/usr/share/zoneinfo", value).exists():
+            refuse("unknown time zone")
+        cfg.setdefault("store", {})["tz"] = value
+    elif key in ("store.puid", "store.pgid"):
+        if not isinstance(value, int) or not 0 <= value < 2 ** 31:
+            refuse("must be a number")
+        cfg.setdefault("store", {})[key.split(".")[1]] = value
+    elif key in ("power.reboot", "power.shutdown"):
+        if not isinstance(value, bool):
+            refuse("must be true or false")
+        cfg.setdefault("power", {})[key.split(".")[1]] = value
+    else:
+        refuse("unknown setting")
+    save(cfg)
+
+
+def cmd_pin(args):
+    if len(args) != 2 or args[0] not in ("on", "off"):
+        refuse("usage: pin on|off UNIT")
+    unit = unit_name(args[1])
+    cfg = load()
+    apps = cfg.setdefault("apps", [])
+    existing = [a for a in apps if a.get("kind") == "systemd" and a.get("target") == unit]
+    if args[0] == "off":
+        cfg["apps"] = [a for a in apps if a not in existing]
+    elif not existing:
+        base = re.sub(r"[^a-z0-9_-]", "-", unit.lower()).strip("-") or "service"
+        aid, n = base, 2
+        while any(a.get("id") == aid for a in apps):
+            aid, n = f"{base}-{n}", n + 1
+        apps.append({"id": aid, "name": unit, "kind": "systemd", "target": unit, "about": "System service", "icon": "package"})
+    save(cfg)
+
+
+# ----------------------------------------------------------------- tools ----
+def os_family():
+    """Same rules as install.sh: arch, debian, fedora, rhel, suse or unknown."""
+    info = {}
+    for line in Path("/etc/os-release").read_text().splitlines():
+        k, _, v = line.partition("=")
+        info[k.strip()] = v.strip().strip("\"'")
+    ids = f" {info.get('ID', '')} {info.get('ID_LIKE', '')} "
+
+    def has(*names):
+        return any(f" {n} " in ids for n in names)
+    if has("arch", "manjaro", "endeavouros", "garuda", "cachyos"):
+        return "arch", info
+    if has("debian", "ubuntu", "raspbian", "linuxmint", "pop", "elementary", "zorin", "kali"):
+        return "debian", info
+    if has("fedora"):
+        return ("fedora" if info.get("ID") in ("fedora", "nobara", "ultramarine") else "rhel"), info
+    if has("rhel", "centos", "rocky", "almalinux", "ol"):
+        return "rhel", info
+    if has("suse", "opensuse", "sles", "opensuse-tumbleweed", "opensuse-leap"):
+        return "suse", info
+    return "unknown", info
+
+
+def sh(cmd, check=True):
+    """Run a package manager with its output going straight to the caller (the dashboard shows it live)."""
+    sys.stdout.flush()
+    r = subprocess.run(cmd, env=TOOL_ENV, stdin=subprocess.DEVNULL, stderr=subprocess.STDOUT, timeout=3600)
+    if check and r.returncode:
+        fail(f"{' '.join(cmd[:2])} failed (exit code {r.returncode})")
+    return r.returncode
+
+
+def q(cmd):
+    r = subprocess.run(cmd, env=TOOL_ENV, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=600)
+    return r.returncode, r.stdout + r.stderr
+
+
+def pkg_available(fam, p):
+    if fam == "debian":
+        m = re.search(r"Candidate:\s*(\S+)", q(["apt-cache", "policy", p])[1])
+        return bool(m and m.group(1) != "(none)")
+    if fam == "arch":
+        return q(["pacman", "-Si", p])[0] == 0
+    if fam in ("fedora", "rhel"):
+        return q(["dnf", "-q", "info", p])[0] == 0
+    if fam == "suse":
+        return q(["zypper", "-n", "-q", "search", "-x", "-t", "package", p])[0] == 0
+    return False
+
+
+def pkg_installed(fam, p):
+    if fam == "debian":
+        return q(["dpkg-query", "-W", "-f=${Status}", p])[1].strip() == "install ok installed"
+    if fam == "arch":
+        return q(["pacman", "-Q", p])[0] == 0
+    return q(["rpm", "-q", p])[0] == 0
+
+
+def pkg_prepare(fam, info):
+    """Fresh package lists; on RHEL-likes, EPEL (where FFmpeg and most media tools live)."""
+    if fam == "debian":
+        print("Updating the package lists…")
+        sh(["apt-get", "-q", "update"])
+    elif fam == "suse":
+        sh(["zypper", "-n", "-q", "refresh"], check=False)
+    elif fam == "rhel" and not pkg_installed(fam, "epel-release"):
+        print("Adding EPEL (Extra Packages for Enterprise Linux), where these tools come from…")
+        if pkg_available(fam, "epel-release"):
+            sh(["dnf", "-y", "install", "epel-release"])
+        else:
+            m = re.match(r"\d+", info.get("VERSION_ID", ""))
+            if not m:
+                fail("can't tell this system's version to add EPEL")
+            major = m.group(0)
+            sh(["dnf", "-y", "install", f"https://dl.fedoraproject.org/pub/epel/epel-release-latest-{major}.noarch.rpm"])
+    if fam == "rhel":
+        crb = shutil.which("crb", path=TOOL_PATH)
+        sh([crb, "enable"] if crb else ["dnf", "config-manager", "--set-enabled", "crb"], check=False)
+
+
+def tools_state():
+    try:
+        return json.loads(TOOLS_STATE.read_text())
+    except (OSError, ValueError):
+        return {}
+
+
+def save_tools_state(state):
+    tmp = TOOLS_STATE.with_name(".tools.json.tmp")
+    tmp.write_text(json.dumps(state, indent=2) + "\n")
+    os.chown(tmp, 0, 0)
+    os.chmod(tmp, 0o644)
+    tmp.replace(TOOLS_STATE)
+
+
+def tool_def(tool_id):
+    if not APP_ID_RE.match(tool_id):
+        refuse("not a valid tool name")
+    for t in json.loads(TOOLS_FILE.read_text())["tools"]:
+        if t["id"] == tool_id:
+            return t
+    refuse("unknown tool")
+
+
+def tool_found(t):
+    return next((shutil.which(b, path=TOOL_PATH) for b in t["bins"] if shutil.which(b, path=TOOL_PATH)), None)
+
+
+def get_url(url, limit):
+    req = urllib.request.Request(url, headers={"User-Agent": "homelab"})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        data = r.read(limit + 1)
+    if len(data) > limit:
+        fail(f"{url} is bigger than expected")
+    return data
+
+
+def binary_install(t):
+    b = t["binary"]
+    dest = b["dest"]
+    if not BIN_DEST_RE.match(dest):
+        refuse("tools.json: a binary may only go to /usr/local/bin")
+    asset = b["assets"].get(os.uname().machine)
+    if not asset:
+        refuse(f"{t['name']} has no build for this processor ({os.uname().machine})")
+    print(f"Downloading {asset} from {b['url'].split('/releases')[0]} …")
+    sums = get_url(b["sums"], 1 << 20).decode()
+    want = next((ln.split()[0].lower() for ln in sums.splitlines() if ln.split()[-1:] in ([asset], [f"*{asset}"])), None)
+    if not want or not re.fullmatch(r"[0-9a-f]{64}", want):
+        fail("couldn't find the checksum for the download")
+    data = get_url(b["url"].format(asset=asset), 300 << 20)
+    got = hashlib.sha256(data).hexdigest()
+    if got != want:
+        fail(f"checksum mismatch (expected {want}, got {got}); nothing was installed")
+    print(f"Checksum OK ({got[:16]}…)")
+    tmp = Path(dest + ".homelab-new")
+    tmp.write_bytes(data)
+    os.chown(tmp, 0, 0)
+    os.chmod(tmp, 0o755)
+    tmp.replace(dest)
+    return {"file": dest}
+
+
+def tool_packages(t, fam, os_id=""):
+    """Package names to try: for this exact distro (e.g. opensuse-leap) if listed, else for its family."""
+    pk = t.get("packages") or {}
+    cands = pk.get(os_id) or pk.get(fam)
+    if not cands:
+        refuse(f"{t['name']} isn't available for this Linux from Home Lab")
+    for p in cands:
+        if not PKG_RE.match(p):
+            refuse("tools.json: bad package name")
+    return cands
+
+
+def cmd_tool(args):
+    if len(args) != 2 or args[0] not in ("install", "update", "remove", "check"):
+        refuse("usage: tool install|update|remove|check ID")
+    action, t = args[0], tool_def(args[1])
+    fam, info = os_family()
+    state = tools_state()
+    mine = state.get(t["id"])
+    if action == "check":
+        if t.get("binary"):
+            print("binary", t["binary"]["assets"].get(os.uname().machine, "-"))
+            return
+        cands = tool_packages(t, fam, info.get("ID", ""))
+        print("package", next((p for p in cands if pkg_available(fam, p)), "-"))
+        return
+    if action == "install":
+        found = tool_found(t)
+        if found:
+            print(f"{t['name']} is already installed ({found}).")
+            return
+        if t.get("binary"):
+            rec = binary_install(t)
+        else:
+            cands = tool_packages(t, fam, info.get("ID", ""))
+            pkg_prepare(fam, info)
+            p = next((p for p in cands if pkg_available(fam, p)), None)
+            if not p:
+                fail(f"{' / '.join(cands)} isn't in this system's package repositories")
+            print(f"Installing the package {p} …")
+            if fam == "debian":
+                sh(["apt-get", "-q", "-y", "--no-install-recommends", "install", p])
+            elif fam == "arch":
+                if sh(["pacman", "-S", "--needed", "--noconfirm", p], check=False):
+                    fail("pacman couldn't install it; if the package lists are old, update the system first (sudo pacman -Syu) and try again")
+            elif fam in ("fedora", "rhel"):
+                sh(["dnf", "-y", "install", p])
+            else:
+                sh(["zypper", "-n", "install", "--no-recommends", p])
+            rec = {"packages": [p], "family": fam}
+        if not tool_found(t):
+            fail(f"installed, but {t['bins'][0]} isn't on the PATH")
+        state[t["id"]] = rec
+        save_tools_state(state)
+        print(f"{t['name']} is installed: {tool_found(t)}")
+        return
+    if not mine:
+        refuse(f"{t['name']} wasn't installed by Home Lab, so Home Lab leaves it to your system's own updates")
+    if action == "update":
+        if "file" in mine:
+            binary_install(t)
+            print(f"{t['name']} is up to date.")
+            return
+        p = mine["packages"][0]
+        if not PKG_RE.match(p):
+            refuse("bad package name")
+        pkg_prepare(fam, info)
+        if fam == "debian":
+            sh(["apt-get", "-q", "-y", "--only-upgrade", "install", p])
+        elif fam == "arch":
+            refuse("On Arch, packages update together with the system: run sudo pacman -Syu")
+        elif fam in ("fedora", "rhel"):
+            sh(["dnf", "-y", "upgrade", p])
+        else:
+            sh(["zypper", "-n", "update", p])
+        print(f"{t['name']} is up to date.")
+        return
+    # remove: only what Home Lab installed, and never anything else that needs it
+    if "file" in mine:
+        dest = mine["file"]
+        if not BIN_DEST_RE.match(dest):
+            refuse("bad file in the tools record")
+        Path(dest).unlink(missing_ok=True)
+    else:
+        p = mine["packages"][0]
+        if not PKG_RE.match(p):
+            refuse("bad package name")
+        if pkg_installed(fam, p):
+            if fam == "debian":
+                out = q(["apt-get", "-s", "remove", p])[1]
+                extra = sorted({m for m in re.findall(r"^Remv (\S+)", out, re.M)} - {p})
+                if extra:
+                    refuse(f"Removing {p} would also remove {', '.join(extra)}, so it was left installed")
+                sh(["apt-get", "-q", "-y", "remove", p])
+            elif fam == "arch":
+                m = re.search(r"^Required By\s*:\s*(.+)$", q(["pacman", "-Qi", p])[1], re.M)
+                if m and m.group(1).strip() != "None":
+                    refuse(f"{p} is needed by {m.group(1).strip()}, so it was left installed")
+                sh(["pacman", "-Rs", "--noconfirm", p])
+            else:
+                code, out = q(["rpm", "-e", "--test", p])
+                if code:
+                    refuse(f"{p} is needed by other installed programs, so it was left installed: {out.strip()[:300]}")
+                sh(["dnf", "-y", "remove", p] if fam in ("fedora", "rhel") else ["zypper", "-n", "remove", "--clean-deps", p])
+    del state[t["id"]]
+    save_tools_state(state)
+    print(f"{t['name']} was removed.")
+
+
+COMMANDS = {"service": cmd_service, "task": cmd_task, "power": cmd_power, "appdirs": cmd_appdirs, "rmappdata": cmd_rmappdata,
+            "user": cmd_user, "setting": cmd_setting, "pin": cmd_pin, "tool": cmd_tool}
+
+if __name__ == "__main__":
+    if os.geteuid() != 0:
+        fail("run through sudo")
+    if len(sys.argv) < 2 or sys.argv[1] not in COMMANDS:
+        refuse(__doc__)
+    try:
+        COMMANDS[sys.argv[1]](sys.argv[2:])
+    except (OSError, ValueError, subprocess.TimeoutExpired) as e:
+        fail(str(e))

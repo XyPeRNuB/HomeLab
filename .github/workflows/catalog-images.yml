@@ -1,0 +1,42 @@
+name: App Store images and tools
+
+# Every week (and when the catalog changes): does every image still exist, and do its ports match?
+# Does every media tool still install, run and uninstall on every distro?
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  push:
+    paths: [server/catalog.json, server/tools.json, scripts/check-catalog.py, lib/helper]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      - run: python3 scripts/check-catalog.py --images
+
+  tools:
+    name: Media tools on ${{ matrix.image }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image:
+          - debian:12
+          - debian:13
+          - ubuntu:22.04
+          - ubuntu:24.04
+          - archlinux:latest
+          - fedora:latest
+          - rockylinux/rockylinux:9
+          - almalinux:9
+          - opensuse/tumbleweed
+          - opensuse/leap:15.6
+    steps:
+      - uses: actions/checkout@v4
+      - run: TOOLS=all tests/install/test-distros.sh "${{ matrix.image }}"

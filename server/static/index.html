@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0b0f">
+<title>Home Lab</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/static/icons/icon-32.png">
+<link rel="apple-touch-icon" href="/static/icons/icon-180.png">
+<link rel="manifest" href="/static/manifest.webmanifest" crossorigin="use-credentials">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Home Lab">
+<link rel="preload" href="/static/Inter.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <symbol id="i-dashboard" viewBox="0 0 24 24"><rect width="7" height="9" x="3" y="3" rx="1"/><rect width="7" height="5" x="14" y="3" rx="1"/><rect width="7" height="9" x="14" y="12" rx="1"/><rect width="7" height="5" x="3" y="16" rx="1"/></symbol>
+    <symbol id="i-package" viewBox="0 0 24 24"><path d="M16.5 9.4 7.55 4.24"/><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"/><path d="M3.29 7 12 12l8.71-5M12 22V12"/></symbol>
+    <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></symbol>
+    <symbol id="i-store" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+    <symbol id="i-cpu" viewBox="0 0 24 24"><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></symbol>
+    <symbol id="i-memory" viewBox="0 0 24 24"><path d="M6 19v-3M10 19v-3M14 19v-3M18 19v-3M8 11V9M16 11V9M12 11V9M2 15h20"/><path d="M2 7a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v1.1a2 2 0 0 0 0 3.837V17a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5.1a2 2 0 0 0 0-3.837Z"/></symbol>
+    <symbol id="i-temp" viewBox="0 0 24 24"><path d="M14 4v10.54a4 4 0 1 1-4 0V4a2 2 0 0 1 4 0Z"/></symbol>
+    <symbol id="i-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></symbol>
+    <symbol id="i-up" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M15 3h6v6M10 14 21 3M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/></symbol>
+    <symbol id="i-restart" viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></symbol>
+    <symbol id="i-stop" viewBox="0 0 24 24"><rect width="14" height="14" x="5" y="5" rx="2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3l14 9-14 9z"/></symbol>
+    <symbol id="i-logs" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4M10 9H8M16 13H8M16 17H8"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></symbol>
+    <symbol id="i-drive" viewBox="0 0 24 24"><path d="M22 12H2M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/><path d="M6 16h.01M10 16h.01"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><rect width="20" height="5" x="2" y="3" rx="1"/><path d="M4 8v11a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8M10 12h4"/></symbol>
+    <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></symbol>
+    <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 2v10"/><path d="M18.4 6.6a9 9 0 1 1-12.77.04"/></symbol>
+    <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
+    <symbol id="i-server" viewBox="0 0 24 24"><rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M6 6h.01M6 18h.01"/></symbol>
+    <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></symbol>
+    <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M7 3v18M3 7.5h4M3 12h18M3 16.5h4M17 3v18M17 7.5h4M17 16.5h4"/></symbol>
+    <symbol id="i-tv" viewBox="0 0 24 24"><rect width="20" height="15" x="2" y="7" rx="2"/><path d="m17 2-5 5-5-5"/></symbol>
+    <symbol id="i-gamepad" viewBox="0 0 24 24"><path d="M6 12h4M8 10v4M15 13h.01M18 11h.01"/><rect width="20" height="12" x="2" y="6" rx="2"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+    <symbol id="i-cloud" viewBox="0 0 24 24"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></symbol>
+    <symbol id="i-network" viewBox="0 0 24 24"><rect x="16" y="16" width="6" height="6" rx="1"/><rect x="2" y="16" width="6" height="6" rx="1"/><rect x="9" y="2" width="6" height="6" rx="1"/><path d="M5 16v-3a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v3M12 12V8"/></symbol>
+    <symbol id="i-captions" viewBox="0 0 24 24"><rect width="18" height="14" x="3" y="5" rx="2"/><path d="M7 15h4M15 15h2M7 11h2M13 11h4"/></symbol>
+    <symbol id="i-rss" viewBox="0 0 24 24"><path d="M4 11a9 9 0 0 1 9 9M4 4a16 16 0 0 1 16 16"/><circle cx="5" cy="19" r="1"/></symbol>
+    <symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9M16.38 3.62a1 1 0 0 1 3 3L7.37 18.64a2 2 0 0 1-.86.5l-2.87.84a.5.5 0 0 1-.62-.62l.84-2.87a2 2 0 0 1 .5-.86z"/></symbol>
+    <symbol id="i-sidebar" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M9 3v18M15 9l-3 3 3 3"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+    <symbol id="i-arrow-sort" viewBox="0 0 24 24"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></symbol>
+    <symbol id="i-enter" viewBox="0 0 24 24"><path d="M9 10 4 15l5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/></symbol>
+    <symbol id="i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></symbol>
+    <symbol id="i-back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5"/></symbol>
+    <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z"/><path d="m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65M22 12.65l-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M3 3v16a2 2 0 0 0 2 2h16"/><path d="m19 9-5 5-4-4-3 3"/></symbol>
+    <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/></symbol>
+  
+    <symbol id="i-image" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/></symbol>
+    <symbol id="i-book" viewBox="0 0 24 24"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></symbol>
+    <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.59 13.51 6.83 3.98M15.41 6.51l-6.82 3.98"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M10.27 21a2 2 0 0 0 3.46 0"/><path d="M3.26 15.33A1 1 0 0 0 4 17h16a1 1 0 0 0 .74-1.67C19.41 13.96 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.41 5.96-2.74 7.33"/></symbol>
+    <symbol id="i-code" viewBox="0 0 24 24"><path d="m16 18 6-6-6-6M8 6l-6 6 6 6"/></symbol>
+    <symbol id="i-home" viewBox="0 0 24 24"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .71-1.53l7-6a2 2 0 0 1 2.58 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="M11.53 2.3a.53.53 0 0 1 .94 0l2.31 4.68a2.12 2.12 0 0 0 1.6 1.16l5.16.76a.53.53 0 0 1 .3.9l-3.74 3.64a2.12 2.12 0 0 0-.61 1.88l.88 5.14a.53.53 0 0 1-.77.56l-4.62-2.43a2.12 2.12 0 0 0-1.97 0L6.4 21.01a.53.53 0 0 1-.77-.56l.88-5.14a2.12 2.12 0 0 0-.61-1.88L2.16 9.8a.53.53 0 0 1 .3-.9l5.16-.76a2.12 2.12 0 0 0 1.6-1.16z"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+    <symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.59 2.59A2 2 0 0 0 11.17 2H4a2 2 0 0 0-2 2v7.17a2 2 0 0 0 .59 1.42l8.7 8.7a2.43 2.43 0 0 0 3.42 0l6.58-6.58a2.43 2.43 0 0 0 0-3.42z"/><circle cx="7.5" cy="7.5" r="1"/></symbol>
+    <symbol id="i-key" viewBox="0 0 24 24"><path d="m15.5 7.5 2.3 2.3a1 1 0 0 0 1.4 0l2.1-2.1a1 1 0 0 0 0-1.4L19 4M21 2l-9.6 9.6"/><circle cx="7.5" cy="15.5" r="5.5"/></symbol>
+    <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+    <symbol id="i-grid" viewBox="0 0 24 24"><rect width="7" height="7" x="3" y="3" rx="1"/><rect width="7" height="7" x="14" y="3" rx="1"/><rect width="7" height="7" x="14" y="14" rx="1"/><rect width="7" height="7" x="3" y="14" rx="1"/></symbol>
+    <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m4 17 6-6-6-6M12 19h8"/></symbol>
+    <symbol id="i-wrench" viewBox="0 0 24 24"><path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/></symbol>
+    <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
+    <symbol id="i-calendar" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+    <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M12 20h.01M2 8.82a15 15 0 0 1 20 0M5 12.86a10 10 0 0 1 14 0M8.5 16.43a5 5 0 0 1 7 0"/></symbol>
+  </defs>
+</svg>
+
+<div class="mbar">
+  <button class="ibtn" id="menu-open" aria-label="Open menu" aria-controls="sidebar" aria-expanded="false"><svg class="ic"><use href="#i-menu"/></svg></button>
+  <a class="brand" href="#overview"><img class="brand-mark" src="/static/icons/icon-192.png" alt="" width="36" height="36"><span class="brand-txt"><b>Home Lab</b></span></a>
+  <span class="spacer"></span>
+  <button class="ibtn" data-palette aria-label="Search"><svg class="ic"><use href="#i-search"/></svg></button>
+  <span class="live sm-live" id="conn-m"><i></i><span>Live</span></span>
+</div>
+<div class="scrim" id="scrim"></div>
+
+<div class="shell">
+  <aside class="sidebar" id="sidebar" aria-label="Menu">
+    <a class="brand" href="#overview" aria-label="Home Lab overview">
+      <img class="brand-mark" src="/static/icons/icon-192.png" alt="" width="36" height="36">
+      <span class="brand-txt"><b>Home Lab</b><small id="brand-sub">home server</small></span>
+    </a>
+    <button class="ibtn rail-toggle" id="rail-toggle" aria-label="Collapse the sidebar" data-tip="Collapse"><svg class="ic"><use href="#i-sidebar"/></svg></button>
+    <button class="search-btn" data-palette aria-label="Search apps, pages and actions"><svg class="ic sm"><use href="#i-search"/></svg><span>Search…</span><kbd>Ctrl K</kbd></button>
+    <nav class="nav" aria-label="Pages">
+      <div class="grp" data-grp="overview">
+        <button class="grp-h" data-nav="overview" aria-expanded="false" aria-controls="sub-overview"><svg class="ic"><use href="#i-dashboard"/></svg><span>Overview</span><kbd>1</kbd><svg class="ic chev"><use href="#i-chev"/></svg></button>
+        <div class="sub" id="sub-overview"><div>
+          <a href="#overview" data-jump="perf"><svg class="ic sm"><use href="#i-chart"/></svg><span>Performance</span></a>
+          <a href="#overview" data-jump="proc"><svg class="ic sm"><use href="#i-cpu"/></svg><span>Processor</span></a>
+          <a href="#overview" data-jump="storage-card"><svg class="ic sm"><use href="#i-drive"/></svg><span>Memory &amp; storage</span></a>
+        </div></div>
+      </div>
+      <div class="grp" data-grp="apps">
+        <button class="grp-h" data-nav="apps" aria-expanded="false" aria-controls="sub-apps"><svg class="ic"><use href="#i-package"/></svg><span>Apps</span><em id="nav-apps"></em><kbd>2</kbd><svg class="ic chev"><use href="#i-chev"/></svg></button>
+        <div class="sub" id="sub-apps"><div>
+          <a href="#store" data-view="store" class="sub-store"><svg class="ic sm"><use href="#i-grid"/></svg><span>App Store</span><small id="nav-store-n"></small></a>
+          <div id="nav-app-list"></div>
+        </div></div>
+      </div>
+      <div class="grp" data-grp="actions">
+        <button class="grp-h" data-nav="actions" aria-expanded="false" aria-controls="sub-actions"><svg class="ic"><use href="#i-wrench"/></svg><span>Actions</span><kbd>3</kbd><svg class="ic chev"><use href="#i-chev"/></svg></button>
+        <div class="sub" id="sub-actions"><div>
+          <a href="#actions" data-jump="services-card"><svg class="ic sm"><use href="#i-server"/></svg><span>Services</span></a>
+          <a href="#actions" data-jump="tasks-card"><svg class="ic sm"><use href="#i-zap"/></svg><span>Tasks</span></a>
+          <a href="#actions" data-jump="power-card"><svg class="ic sm"><use href="#i-power"/></svg><span>Power</span></a>
+        </div></div>
+      </div>
+      <a class="grp-h solo" href="#network" data-nav="network"><svg class="ic"><use href="#i-activity"/></svg><span>Network</span><kbd>4</kbd></a>
+      <a class="grp-h solo" href="#logs" data-nav="logs"><svg class="ic"><use href="#i-terminal"/></svg><span>Logs</span><kbd>5</kbd></a>
+      <a class="grp-h solo" href="#settings" data-nav="settings"><svg class="ic"><use href="#i-settings"/></svg><span>Settings</span><kbd>6</kbd></a>
+    </nav>
+    <div class="native-box" id="native-box" hidden>
+      <span class="native-route" id="native-route"><svg class="ic sm"><use href="#i-wifi"/></svg><span>Connected</span></span>
+      <button class="ibtn" id="native-settings" aria-label="App settings" data-tip="App settings"><svg class="ic"><use href="#i-settings"/></svg></button>
+    </div>
+    <div class="side-foot">
+      <div class="host">
+        <span class="host-ic" aria-hidden="true"><svg class="ic"><use href="#i-server"/></svg></span>
+        <div class="host-txt"><b id="host-name">server</b><small id="host-os"></small></div>
+      </div>
+      <dl class="host-meta">
+        <div><dt>kernel</dt><dd id="host-kernel">–</dd></div>
+        <div><dt>uptime</dt><dd id="host-uptime">–</dd></div>
+      </dl>
+    </div>
+  </aside>
+
+  <main class="main">
+    <header class="top">
+      <div class="top-l">
+        <h1 id="page-title">Overview</h1>
+        <p id="page-sub" class="muted"><span class="skel w-lg"></span></p>
+        <div class="chips" id="chips" aria-label="Status"></div>
+      </div>
+      <div class="top-r">
+        <span class="jobs-pill" id="jobs-pill" hidden><span class="spin" aria-hidden="true"></span><span>Working</span></span>
+        <span class="live" id="conn" role="status"><i></i><span>Live</span></span>
+        <span class="clock" id="clock"></span>
+      </div>
+    </header>
+
+    <!-- ============================================================ overview -->
+    <section class="view" data-view="overview" id="overview" aria-label="Overview">
+      <div class="tiles">
+        <article class="card tile" style="--s: var(--s-cpu)">
+          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-cpu"/></svg></span><span>CPU</span><span class="tile-badge" id="t-cpu-badge"></span></div>
+          <div class="tile-v"><span id="t-cpu" class="skel w-md"></span></div>
+          <div class="tile-s muted" id="t-cpu-sub">&nbsp;</div>
+          <canvas class="spark" id="sp-cpu" aria-hidden="true"></canvas>
+        </article>
+        <article class="card tile" style="--s: var(--s-mem)">
+          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-memory"/></svg></span><span>Memory</span><span class="tile-badge" id="t-mem-badge"></span></div>
+          <div class="tile-v"><span id="t-mem" class="skel w-md"></span></div>
+          <div class="tile-s muted" id="t-mem-sub">&nbsp;</div>
+          <canvas class="spark" id="sp-mem" aria-hidden="true"></canvas>
+        </article>
+        <article class="card tile" style="--s: var(--s-temp)">
+          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-temp"/></svg></span><span>Temperature</span><span class="tile-badge" id="t-temp-badge"></span></div>
+          <div class="tile-v"><span id="t-temp" class="skel w-md"></span></div>
+          <div class="tile-s muted" id="t-temp-sub">&nbsp;</div>
+          <canvas class="spark" id="sp-temp" aria-hidden="true"></canvas>
+        </article>
+        <a class="card tile tile-link" href="#network" style="--s: var(--s-down)">
+          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-activity"/></svg></span><span>Network</span><svg class="ic sm tile-go"><use href="#i-chev"/></svg></div>
+          <div class="tile-v net-v"><span class="nv"><svg class="ic sm" style="color: var(--s-down)"><use href="#i-down"/></svg><span id="t-rx" class="skel w-sm"></span></span><span class="nv"><svg class="ic sm" style="color: var(--s-up)"><use href="#i-up"/></svg><span id="t-tx" class="skel w-sm"></span></span></div>
+          <div class="tile-s muted" id="t-net-sub">&nbsp;</div>
+          <canvas class="spark" id="sp-net" aria-hidden="true"></canvas>
+        </a>
+      </div>
+
+      <div class="sec-h" id="perf">
+        <h2>Performance</h2>
+        <div class="seg" id="hist-range" role="group" aria-label="History range">
+          <button data-hours="1">1 h</button><button data-hours="6">6 h</button><button data-hours="24" class="on">24 h</button>
+        </div>
+      </div>
+      <div class="charts">
+        <article class="card chart-card">
+          <div class="card-h"><h3>CPU &amp; memory</h3>
+            <div class="legend"><span><i style="background: var(--s-cpu)"></i>CPU</span><span><i style="background: var(--s-mem)"></i>Memory</span></div></div>
+          <div class="chart" id="ch-sys"><canvas></canvas></div>
+        </article>
+        <article class="card chart-card">
+          <div class="card-h"><h3>Network</h3>
+            <div class="legend"><span><i style="background: var(--s-down)"></i>Download</span><span><i style="background: var(--s-up)"></i>Upload</span></div></div>
+          <div class="chart" id="ch-net"><canvas></canvas></div>
+        </article>
+      </div>
+      <div class="duo">
+        <article class="card" id="proc">
+          <div class="card-h"><h3>Processor</h3><span class="muted sm" id="cpu-model"></span></div>
+          <div id="cores" class="bars"></div>
+          <div class="load" id="load"></div>
+        </article>
+        <article class="card" id="storage-card">
+          <div class="card-h"><h3>Memory &amp; storage</h3><span class="muted sm" id="mem-total"></span></div>
+          <div id="storage" class="bars"></div>
+        </article>
+      </div>
+    </section>
+
+    <!-- ================================================================ apps -->
+    <section class="view" data-view="apps" id="apps" aria-label="Apps" hidden>
+      <div class="sec-h first">
+        <div class="tools">
+          <label class="search"><svg class="ic sm"><use href="#i-search"/></svg><input id="app-search" type="search" placeholder="Search your apps" aria-label="Search your apps" autocomplete="off"></label>
+          <div class="seg" role="group" aria-label="Filter apps">
+            <button class="on" data-filter="all">All</button><button data-filter="active">Running</button><button data-filter="inactive">Stopped</button>
+          </div>
+        </div>
+        <a class="btn primary" href="#store"><svg class="ic sm"><use href="#i-grid"/></svg>App Store</a>
+      </div>
+      <div class="card list" id="apps-list"></div>
+    </section>
+
+    <!-- =========================================================== app store -->
+    <section class="view" data-view="store" id="store" aria-label="App Store" hidden>
+      <div class="banner bad" id="store-docker" hidden>
+        <svg class="ic"><use href="#i-alert"/></svg>
+        <div><b>Docker isn't running on the server.</b> The App Store installs apps with Docker. Install it with <code>sudo homelab install-docker</code>, then reload this page.</div>
+      </div>
+      <div class="store-bar">
+        <label class="search big"><svg class="ic"><use href="#i-search"/></svg><input id="store-search" type="search" placeholder="Search apps: Jellyfin, torrents, notes…" aria-label="Search the App Store" autocomplete="off"></label>
+        <div class="seg" role="group" aria-label="Show"><button class="on" data-sfilter="all">All</button><button data-sfilter="installed">Installed</button></div>
+      </div>
+      <div class="cats" id="store-cats" role="group" aria-label="Categories"></div>
+      <div class="store-grid" id="store-grid"></div>
+    </section>
+
+    <!-- ============================================================= actions -->
+    <section class="view" data-view="actions" id="actions" aria-label="Actions" hidden>
+      <article class="card" id="services-card">
+        <div class="card-h"><h3>Services</h3>
+          <div class="tools">
+            <label class="search"><svg class="ic sm"><use href="#i-search"/></svg><input id="svc-search" type="search" placeholder="Search services" aria-label="Search services" autocomplete="off"></label>
+            <div class="seg" role="group" aria-label="Filter services">
+              <button class="on" data-svc="active">Running</button><button data-svc="failed">Failed</button><button data-svc="all">All</button>
+            </div>
+          </div>
+        </div>
+        <div class="svc-list" id="svc-list"></div>
+      </article>
+      <div class="duo">
+        <article class="card" id="tasks-card"><div class="card-h"><h3>Tasks</h3><span class="muted sm">Buttons for your own jobs</span></div><div id="tasks-list"></div></article>
+        <article class="card" id="power-card"><div class="card-h"><h3>Power</h3></div><div id="power-list"></div></article>
+      </div>
+    </section>
+
+    <!-- ============================================================= network -->
+    <section class="view" data-view="network" id="network" aria-label="Network" hidden>
+      <div class="net-now">
+        <article class="card speed" style="--s: var(--s-down)">
+          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-down"/></svg></span><span>Download now</span></div>
+          <div class="speed-v" id="nw-rx">–</div><div class="muted sm" id="nw-rx-sub">&nbsp;</div>
+          <canvas class="spark tall" id="nw-sp-rx" aria-hidden="true"></canvas>
+        </article>
+        <article class="card speed" style="--s: var(--s-up)">
+          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-up"/></svg></span><span>Upload now</span></div>
+          <div class="speed-v" id="nw-tx">–</div><div class="muted sm" id="nw-tx-sub">&nbsp;</div>
+          <canvas class="spark tall" id="nw-sp-tx" aria-hidden="true"></canvas>
+        </article>
+      </div>
+      <div class="totals" id="nw-totals"></div>
+      <article class="card chart-card">
+        <div class="card-h"><h3>Last 30 days</h3>
+          <div class="legend"><span><i style="background: var(--s-down)"></i>Download</span><span><i style="background: var(--s-up)"></i>Upload</span></div></div>
+        <div class="chart" id="ch-days"><canvas></canvas></div>
+      </article>
+      <div class="duo">
+        <article class="card"><div class="card-h"><h3>By month</h3></div><div class="tbl" id="nw-months"></div></article>
+        <article class="card"><div class="card-h"><h3>Interfaces</h3><span class="muted sm">VPN traffic (Tailscale…) isn't added to the totals</span></div><div class="tbl" id="nw-ifaces"></div></article>
+      </div>
+    </section>
+
+    <!-- ================================================================ logs -->
+    <section class="view" data-view="logs" id="logs-view" aria-label="Logs" hidden>
+      <article class="card">
+        <div class="log-tools">
+          <label class="lbl-inline">Service<select id="lg-unit" class="field"><option value="">Everything</option></select></label>
+          <label class="lbl-inline">Level<select id="lg-prio" class="field">
+            <option value="3">Errors</option><option value="4">Warnings and up</option><option value="6" selected>Info and up</option><option value="7">Everything (debug)</option></select></label>
+          <label class="search grow"><svg class="ic sm"><use href="#i-search"/></svg><input id="lg-grep" type="search" placeholder="Find text" aria-label="Find text in logs"></label>
+          <label class="switch"><input type="checkbox" id="lg-live" checked><span class="tr"></span><span>Live</span></label>
+        </div>
+        <pre class="logpane big" id="lg-body">Loading…</pre>
+      </article>
+    </section>
+
+    <!-- ============================================================ settings -->
+    <section class="view" data-view="settings" id="settings" aria-label="Settings" hidden>
+      <div class="set-grid" id="set-grid"><div class="card"><p class="empty">Loading…</p></div></div>
+    </section>
+
+    <!-- ========================================================== app detail -->
+    <section id="app-view" class="appview" aria-label="App details" hidden>
+      <div class="crumb">
+        <a class="btn ghost" href="#apps"><svg class="ic sm"><use href="#i-back"/></svg>All apps</a>
+        <span class="muted">Apps</span><svg class="ic sm muted"><use href="#i-chev"/></svg><span id="av-crumb"></span>
+      </div>
+      <div class="card av-head" id="av-head"></div>
+      <div class="card av-extra" id="av-extra" hidden></div>
+      <div class="tiles" id="av-tiles">
+        <article class="card tile" style="--s: var(--s-cpu)">
+          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-cpu"/></svg></span><span>CPU</span></div>
+          <div class="tile-v" id="av-cpu">–</div><div class="tile-s muted" id="av-cpu-sub">&nbsp;</div>
+          <canvas class="spark" id="av-sp-cpu" aria-hidden="true"></canvas>
+        </article>
+        <article class="card tile" style="--s: var(--s-mem)">
+          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-memory"/></svg></span><span>RAM</span></div>
+          <div class="tile-v" id="av-mem">–</div><div class="tile-s muted" id="av-mem-sub">&nbsp;</div>
+          <canvas class="spark" id="av-sp-mem" aria-hidden="true"></canvas>
+        </article>
+        <article class="card tile" style="--s: var(--s-down)">
+          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-drive"/></svg></span><span>Disk activity</span></div>
+          <div class="tile-v net-v" id="av-io">–</div><div class="tile-s muted" id="av-io-sub">&nbsp;</div>
+          <canvas class="spark" id="av-sp-io" aria-hidden="true"></canvas>
+        </article>
+        <article class="card tile" style="--s: var(--s-up)">
+          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-layers"/></svg></span><span>Processes</span></div>
+          <div class="tile-v" id="av-pids">–</div><div class="tile-s muted" id="av-pids-sub">&nbsp;</div>
+          <div class="tile-foot" id="av-up"></div>
+        </article>
+      </div>
+      <div class="sec-h"><h2>Live usage</h2><span class="muted sm" id="av-live-note">Sampled every 3 seconds while this page is open</span></div>
+      <div class="charts">
+        <article class="card chart-card"><div class="card-h"><h3>CPU</h3><span class="muted sm">% of the whole processor</span></div><div class="chart" id="ch-app-cpu"><canvas></canvas></div></article>
+        <article class="card chart-card"><div class="card-h"><h3>RAM</h3><span class="muted sm">memory in use</span></div><div class="chart" id="ch-app-mem"><canvas></canvas></div></article>
+      </div>
+      <div class="duo">
+        <article class="card"><div class="card-h"><h3>Details</h3></div><dl class="facts" id="av-facts"></dl></article>
+        <article class="card"><div class="card-h"><h3>Memory breakdown</h3></div><div class="bars" id="av-membars"></div></article>
+      </div>
+      <article class="card av-logs">
+        <div class="card-h"><h3>Logs</h3>
+          <div class="tools"><label class="switch"><input type="checkbox" id="av-follow" checked><span class="tr"></span><span>Live</span></label>
+            <button class="btn ghost" id="av-logs-refresh"><svg class="ic sm"><use href="#i-restart"/></svg>Refresh</button></div>
+        </div>
+        <pre id="av-logs" class="logpane">Loading…</pre>
+      </article>
+    </section>
+
+    <footer class="foot muted"><span id="foot-txt">Home Lab</span></footer>
+  </main>
+</div>
+
+<!-- ============================================================== dialogs -->
+<dialog id="palette" class="modal palette" aria-label="Search">
+  <label class="pal-in"><svg class="ic"><use href="#i-search"/></svg><input id="pal-q" type="text" placeholder="Search apps, pages and actions…" autocomplete="off" spellcheck="false" aria-controls="pal-list" aria-activedescendant=""><kbd>Esc</kbd></label>
+  <div class="pal-list" id="pal-list" role="listbox" aria-label="Results"></div>
+  <div class="pal-foot"><span><kbd>↑</kbd><kbd>↓</kbd> move</span><span><kbd>Enter</kbd> open</span><span><kbd>Esc</kbd> close</span></div>
+</dialog>
+
+<dialog id="store-dlg" class="modal store-modal" aria-labelledby="sd-title">
+  <div class="modal-h"><span id="sd-icon"></span><div class="sd-t"><h3 id="sd-title">App</h3><small id="sd-cat" class="muted"></small></div><span class="spacer"></span>
+    <button class="ibtn" id="sd-close" aria-label="Close" data-tip="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+  <div class="modal-b" id="sd-body"></div>
+  <div class="modal-f" id="sd-foot"></div>
+</dialog>
+
+<dialog id="logs" class="modal wide" aria-labelledby="logs-title">
+  <div class="modal-h">
+    <span class="modal-ic"><svg class="ic"><use href="#i-logs"/></svg></span>
+    <h3 id="logs-title">Logs</h3><span class="spacer"></span>
+    <button class="btn ghost" id="logs-refresh"><svg class="ic sm"><use href="#i-restart"/></svg>Refresh</button>
+    <button class="ibtn" id="logs-close" aria-label="Close" data-tip="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+  </div>
+  <pre id="logs-body"></pre>
+</dialog>
+
+<dialog id="confirm-dlg" class="modal" aria-labelledby="cf-title">
+  <form method="dialog" id="cf-form">
+    <div class="modal-h"><span class="modal-ic bad" id="cf-ic"><svg class="ic"><use href="#i-power"/></svg></span><h3 id="cf-title">Are you sure?</h3></div>
+    <div class="modal-b">
+      <p class="muted" id="cf-text"></p>
+      <div id="cf-type-wrap"><label class="lbl" for="cf-word">Type <b id="cf-word-show"></b> to confirm</label><input id="cf-word" class="field" autocomplete="off"></div>
+    </div>
+    <div class="modal-f">
+      <button class="btn ghost" value="cancel" formnovalidate>Cancel</button>
+      <button class="btn danger solid" id="cf-go" value="go">Confirm</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite"><svg class="ic"><use href="#i-check"/></svg><span></span></div>
+<script src="/static/app.js"></script>
+</body>
+</html>
