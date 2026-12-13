@@ -806,3 +806,65 @@ img.brand-mark { background: none; box-shadow: 0 6px 20px -8px rgba(124, 92, 255
 .row3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .inline .field { width: 100%; }
 @media (max-width: 560px) { .row3 { grid-template-columns: minmax(0, 1fr); } }
+
+/* ------------------------------------------------ gauges & glowing graphs ---- */
+/* Tiles: tinted glass with a coloured spaced-out label, like an instrument panel */
+.tile { background: radial-gradient(130% 90% at 0% 0%, color-mix(in srgb, var(--s) 10%, transparent), transparent 62%), var(--card); }
+.tile-h .tile-t { color: var(--s); text-transform: uppercase; letter-spacing: .14em; font-size: 11.5px; font-weight: 700; }
+.g-body { display: flex; align-items: center; gap: 16px; margin-top: 12px; min-width: 0; }
+.g-body > .tile-s { white-space: normal; margin: 0; line-height: 1.5; }
+
+.gauge { --g: var(--s, var(--accent)); position: relative; flex: none; width: 112px; aspect-ratio: 1; }
+.g-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.g-track { fill: none; stroke: color-mix(in srgb, var(--text) 7%, transparent); stroke-width: 9; }
+.g-arc { fill: none; stroke: var(--g); stroke-width: 9; stroke-linecap: round; stroke-dasharray: 0 100;
+  transform: rotate(-90deg); transform-origin: 60px 60px;
+  filter: drop-shadow(0 0 5px color-mix(in srgb, var(--g) 65%, transparent));
+  transition: stroke-dasharray .9s var(--ease), stroke .4s; }
+.g-ticks line { stroke: color-mix(in srgb, var(--text) 13%, transparent); stroke-width: 1.4; stroke-linecap: round; transition: stroke .4s; }
+.g-ticks line.on { stroke: color-mix(in srgb, var(--g) 80%, transparent); }
+.gauge.empty .g-arc { stroke: transparent; filter: none; }
+.g-c { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; line-height: 1; }
+.g-v { font-size: 25px; font-weight: 700; letter-spacing: -.02em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.g-v small { font-size: 12px; font-weight: 600; color: var(--text-2); margin-left: 2px; letter-spacing: 0; }
+.g-v .skel { width: 44px; height: 24px; display: block; }
+.g-cap { margin-top: 5px; font-size: 10.5px; color: var(--text-3); white-space: nowrap; }
+.g-cap:empty { display: none; }
+
+.g-stats { flex: 1; min-width: 0; margin: 0; display: grid; gap: 7px; }
+.g-stats > div { display: flex; justify-content: space-between; gap: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--line); font-size: 12.5px; }
+.g-stats > div:last-child { border-bottom: 0; padding-bottom: 0; }
+.g-stats dt { color: var(--text-3); white-space: nowrap; }
+.g-stats dd { margin: 0; font-family: var(--mono); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.g-tile .spark { margin-top: 14px; }
+
+/* Network tile: big coloured speeds over a two-line graph */
+.n-v { display: flex; flex-direction: column; gap: 4px; margin-top: 14px; }
+.n-v .nv { display: flex; align-items: center; gap: 8px; color: var(--c); font-size: 26px; font-weight: 700; letter-spacing: -.02em; white-space: nowrap; }
+.n-v .nv .ic { width: 20px; height: 20px; }
+.n-tile .tile-s { margin-top: 6px; }
+.n-spark { height: 72px; margin-top: auto; }
+.n-tile .n-v + .tile-s { margin-bottom: 10px; }
+
+/* Memory & storage: a row of small gauges */
+.g-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 18px 12px; }
+.mg { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+.gauge.sm { width: 92px; }
+.gauge.sm .g-v { font-size: 19px; }
+.mg-t { margin-top: 8px; font-weight: 600; font-size: 13px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mg-s { margin-top: 2px; font-size: 12px; color: var(--text-3); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+@media (max-width: 1360px) { .gauge { width: 96px; } .g-v { font-size: 22px; } }
+@media (max-width: 560px) {
+  .g-body { flex-direction: column; gap: 10px; }
+  .gauge { width: 104px; }
+  .g-stats { width: 100%; gap: 5px; }
+  .g-stats > div { padding-bottom: 4px; font-size: 12px; }
+  .g-stats > div:nth-child(3) { display: none; }
+  .g-stats > div:nth-child(2) { border-bottom: 0; padding-bottom: 0; }
+  .n-v .nv { font-size: 20px; }
+  .g-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 8px; }
+  .gauge.sm { width: 78px; }
+  .gauge.sm .g-v { font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .g-arc, .g-ticks line { transition: none; } }

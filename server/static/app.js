@@ -68,6 +68,50 @@ const setSub = (sel, html) => { const el = typeof sel === 'string' ? $(sel) : se
 const badge = (cls, text) => `<span class="badge ${cls}"><i></i>${esc(text)}</span>`
 const meterBar = (pct, cls = '', color = '') => `<div class="meter ${cls}"><i style="width:${clamp(pct).toFixed(1)}%${color ? `;--c:${color}` : ''}"></i></div>`
 const level = (v, warn, bad) => (v >= bad ? 'bad' : v >= warn ? 'warn' : '')
+
+// Round gauge: a glowing ring inside a tick scale. The SVG is built once per element; later calls only
+// move the arc (CSS animates it) and light the ticks up to the value. pct is 0–100.
+const GAUGE_TICKS = 40
+function gauge(el, pct, color) {
+  if (!el) return
+  let svg = el.querySelector(':scope > svg.g-svg')
+  const fresh = !svg
+  if (fresh) {
+    const ticks = Array.from({ length: GAUGE_TICKS }, (_, i) => {
+      const a = (i / GAUGE_TICKS) * Math.PI * 2 - Math.PI / 2, c = Math.cos(a), sn = Math.sin(a)
+      return `<line x1="${(60 + 54 * c).toFixed(2)}" y1="${(60 + 54 * sn).toFixed(2)}" x2="${(60 + 58.5 * c).toFixed(2)}" y2="${(60 + 58.5 * sn).toFixed(2)}"/>`
+    }).join('')
+    el.insertAdjacentHTML('afterbegin', `<svg class="g-svg" viewBox="0 0 120 120" aria-hidden="true"><g class="g-ticks">${ticks}</g>` +
+      '<circle class="g-track" cx="60" cy="60" r="45"/><circle class="g-arc" cx="60" cy="60" r="45" pathLength="100"/></svg>')
+    svg = el.firstElementChild
+  }
+  const p = pct == null || Number.isNaN(pct) ? 0 : clamp(pct)
+  if (color) el.style.setProperty('--g', color)
+  el.classList.toggle('empty', pct == null)
+  const arc = svg.querySelector('.g-arc')
+  const set = () => { arc.style.strokeDasharray = `${p.toFixed(2)} 100` }
+  if (fresh && !still()) { arc.style.strokeDasharray = '0 100'; requestAnimationFrame(() => requestAnimationFrame(set)) } else set()
+  const lit = Math.round((p / 100) * GAUGE_TICKS)
+  svg.querySelectorAll('.g-ticks line').forEach((t, i) => t.classList.toggle('on', i < lit))
+}
+// A row of small gauges (Memory & storage). Kept in place between polls so the arcs animate instead of redrawing.
+function gaugeGrid(box, items) {
+  const keys = items.map((it) => it.key).join('|')
+  if (box.dataset.keys !== keys) {
+    box.dataset.keys = keys
+    box.innerHTML = items.map(() => '<div class="mg"><div class="gauge sm"><div class="g-c"><span class="g-v"></span></div></div><div class="mg-t"></div><div class="mg-s"></div></div>').join('')
+  }
+  items.forEach((it, i) => {
+    const m = box.children[i]
+    gauge($('.gauge', m), it.pct, it.color)
+    $('.g-v', m).innerHTML = it.pct == null ? '–' : `${it.pct.toFixed(0)}<small>%</small>`
+    $('.mg-t', m).textContent = it.label
+    $('.mg-s', m).textContent = it.sub
+    m.title = it.title || ''
+  })
+}
+const gStats = (rows) => rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join('')
+const levelColor = (v, warn, bad, base) => cssVar(v >= bad ? '--bad' : v >= warn ? '--warn' : base)
 const copyText = async (text) => {
   try { await navigator.clipboard.writeText(text); toast('Copied') } catch { toast('Couldn’t copy: select it and copy by hand', true) }
 }
@@ -200,8 +244,9 @@ function drawChart(id, hover = charts[id]?.hover ?? null) {
     ctx.beginPath(); tracePath(ctx, xs, ys, T + ph); ctx.fillStyle = g; ctx.fill()
   }
   for (const s of st.series) {
-    ctx.beginPath(); tracePath(ctx, xs, s.cols.map(yOf))
-    ctx.strokeStyle = s.color; ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.stroke()
+    const ys = s.cols.map(yOf)
+    glowLine(ctx, xs, ys, s.color, 2)
+    if (hover == null) endDot(ctx, xs, ys, s.color, 3.5)
   }
   if (hover != null) {
     const x = Math.round(xs[hover]) + 0.5
@@ -331,17 +376,37 @@ const OVERVIEW_CHARTS = {
   },
 }
 
+// A glowing line with a soft fill, ending in a dot at the latest value; `more` adds extra lines on the same scale.
 function drawSpark(c, st) {
   if (!c || !c.offsetParent) return
   const { ctx, w, h } = prepCanvas(c)
-  const n = st.cols.length
-  const xs = Array.from({ length: n }, (_, i) => (i * w) / Math.max(1, n - 1))
-  const yOf = (v) => (v == null ? null : 6 + (h - 6) * (1 - clamp((v - st.lo) / (st.top - st.lo || 1), 0, 1)))
-  const ys = st.cols.map(yOf)
-  const g = ctx.createLinearGradient(0, 0, 0, h)
-  g.addColorStop(0, rgba(st.color, 0.32)); g.addColorStop(1, rgba(st.color, 0))
-  ctx.beginPath(); tracePath(ctx, xs, ys, h); ctx.fillStyle = g; ctx.fill()
-  ctx.beginPath(); tracePath(ctx, xs, ys); ctx.strokeStyle = st.color; ctx.lineWidth = 1.6; ctx.stroke()
+  const yOf = (v) => (v == null ? null : 8 + (h - 10) * (1 - clamp((v - st.lo) / (st.top - st.lo || 1), 0, 1)))
+  for (const [i, line] of [{ cols: st.cols, color: st.color }, ...(st.more || [])].entries()) {
+    const n = line.cols.length
+    const xs = Array.from({ length: n }, (_, k) => 3 + (k * (w - 10)) / Math.max(1, n - 1))
+    const ys = line.cols.map(yOf)
+    const g = ctx.createLinearGradient(0, 0, 0, h)
+    g.addColorStop(0, rgba(line.color, i ? 0.16 : 0.34)); g.addColorStop(1, rgba(line.color, 0))
+    ctx.beginPath(); tracePath(ctx, xs, ys, h); ctx.fillStyle = g; ctx.fill()
+    glowLine(ctx, xs, ys, line.color, 1.8)
+    endDot(ctx, xs, ys, line.color, 3)
+  }
+}
+function glowLine(ctx, xs, ys, color, width) {
+  ctx.save()
+  ctx.shadowColor = rgba(color, 0.7); ctx.shadowBlur = 10
+  ctx.beginPath(); tracePath(ctx, xs, ys); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke()
+  ctx.restore()
+}
+function endDot(ctx, xs, ys, color, r) {
+  let i = ys.length - 1
+  while (i >= 0 && ys[i] == null) i--
+  if (i < 0) return
+  ctx.save()
+  ctx.beginPath(); ctx.arc(xs[i], ys[i], r * 2.4, 0, Math.PI * 2); ctx.fillStyle = rgba(color, 0.22); ctx.fill()
+  ctx.shadowColor = color; ctx.shadowBlur = 8
+  ctx.beginPath(); ctx.arc(xs[i], ys[i], r, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill()
+  ctx.restore()
 }
 
 function drawOverview() {
@@ -355,15 +420,19 @@ function drawOverview() {
     if (charts[id].hover != null && el.classList.contains('hov')) showTip(id, Math.min(charts[id].hover, n - 1))
   }
   const s1 = t1 - 3600
-  for (const [id, key, color, auto] of [['sp-cpu', 'cpu', '--s-cpu'], ['sp-mem', 'mem', '--s-mem'], ['sp-temp', 'temp', '--s-temp', true], ['sp-net', 'rx', '--s-down']]) {
+  for (const [id, key, color, auto] of [['sp-cpu', 'cpu', '--s-cpu'], ['sp-mem', 'mem', '--s-mem'], ['sp-temp', 'temp', '--s-temp', true]]) {
     const c = document.getElementById(id)
     const n = clamp(Math.floor(c.clientWidth / 5), 20, 120)
     const cols = bucket(series(), key, s1, t1, n)
     const vals = cols.filter((v) => v != null)
     const mx = vals.length ? Math.max(...vals) : 1, mn = vals.length ? Math.min(...vals) : 0
-    drawSpark(c, { cols, color: cssVar(color), lo: auto ? Math.max(0, mn - 4) : 0,
-      top: auto ? mx + 3 : key === 'rx' ? Math.max(mx * 1.15, 1024) : Math.max(mx * 1.25, 5) })
+    drawSpark(c, { cols, color: cssVar(color), lo: auto ? Math.max(0, mn - 4) : 0, top: auto ? mx + 3 : Math.max(mx * 1.25, 5) })
   }
+  const nc = document.getElementById('sp-net')
+  const nn = clamp(Math.floor(nc.clientWidth / 5), 20, 120)
+  const rxs = bucket(series(), 'rx', s1, t1, nn), txs = bucket(series(), 'tx', s1, t1, nn)
+  drawSpark(nc, { cols: rxs, color: cssVar('--s-down'), lo: 0, top: Math.max(peakOf(rxs, txs) * 1.15, 1024),
+    more: [{ cols: txs, color: cssVar('--s-up') }] })
 }
 
 let drawQueued = false
@@ -401,24 +470,39 @@ async function loadSystem() {
   $('#host-uptime').textContent = fmtUptime(s.uptime)
   $('#foot-txt').textContent = `${features.name}${features.version ? ` ${features.version}` : ''} · ${s.host} · ${s.os}`
 
+  const recent = series().filter((p) => p.t >= Date.now() / 1000 - histHours * 3600)
+  const peak = (k) => { const v = recent.map((p) => p[k]).filter((x) => x != null); return v.length ? Math.max(...v) : null }
+  const avg = (k) => { const v = recent.map((p) => p[k]).filter((x) => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null }
+  const hrs = `${histHours} h`
+  gauge($('#g-cpu'), s.cpu, levelColor(s.cpu, 60, 85, '--s-cpu'))
   $('#t-cpu').innerHTML = `${s.cpu.toFixed(0)}<small>%</small>`
-  $('#t-cpu-sub').textContent = `${s.cores} threads · load ${s.load[0].toFixed(2)}`
+  $('#t-cpu-cap').textContent = 'in use'
   $('#t-cpu-badge').innerHTML = s.cpu >= 85 ? badge('bad', 'Busy') : s.cpu >= 60 ? badge('warn', 'High') : badge('good', 'Normal')
-  $('#t-mem').innerHTML = `${(m.used / 1024 ** 3).toFixed(1)}<small> GB</small>`
-  $('#t-mem-sub').textContent = `${memPct.toFixed(0)}% of ${fmtBytes(m.total)} · ${fmtBytes(m.available)} free`
+  const cpuPeak = peak('cpu')
+  $('#t-cpu-stats').innerHTML = gStats([['Load', s.load[0].toFixed(2)], ['Threads', s.cores], [`Peak ${hrs}`, cpuPeak == null ? '–' : `${cpuPeak.toFixed(0)}%`]])
+  gauge($('#g-mem'), memPct, levelColor(memPct, 75, 90, '--s-mem'))
+  $('#t-mem').innerHTML = `${(m.used / 1024 ** 3).toFixed(1)}<small>GB</small>`
+  $('#t-mem-cap').textContent = `${memPct.toFixed(0)}% used`
   $('#t-mem-badge').innerHTML = memPct >= 90 ? badge('bad', 'Full') : memPct >= 75 ? badge('warn', 'High') : badge('good', 'Normal')
+  $('#t-mem-stats').innerHTML = gStats([['Free', esc(fmtBytes(m.available))], ['Total', esc(fmtBytes(m.total))], ['Swap', m.swapTotal ? `${swapPct.toFixed(0)}%` : 'none']])
   if (s.temp != null) {
+    // the scale runs 20–100 °C, so a cool idle processor still shows a little arc
+    gauge($('#g-temp'), ((s.temp - 20) / 80) * 100, levelColor(s.temp, 70, 85, '--s-temp'))
     $('#t-temp').innerHTML = `${s.temp.toFixed(0)}<small>°C</small>`
+    $('#t-temp-cap').textContent = 'processor'
     $('#t-temp-badge').innerHTML = s.temp >= 85 ? badge('bad', 'Hot') : s.temp >= 70 ? badge('warn', 'Warm') : badge('good', 'Cool')
-    const temps = hist.map((p) => p.temp).filter((v) => v != null)
-    $('#t-temp-sub').textContent = temps.length ? `peak ${Math.max(...temps).toFixed(0)}°C in the last ${histHours} h` : 'processor temperature'
+    const tp = peak('temp'), ta = avg('temp'), tl = recent.map((p) => p.temp).filter((v) => v != null)
+    $('#t-temp-stats').innerHTML = gStats([[`Peak ${hrs}`, tp == null ? '–' : `${tp.toFixed(0)}°C`], ['Average', ta == null ? '–' : `${ta.toFixed(0)}°C`],
+      ['Lowest', tl.length ? `${Math.min(...tl).toFixed(0)}°C` : '–']])
   } else {
+    gauge($('#g-temp'), null)
     $('#t-temp').textContent = 'n/a'
-    $('#t-temp-sub').textContent = 'no sensor found'
+    $('#t-temp-cap').textContent = 'no sensor'
+    $('#t-temp-stats').innerHTML = gStats([['Sensor', 'not found']])
   }
   $('#t-rx').textContent = fmtRate(rx)
   $('#t-tx').textContent = fmtRate(tx)
-  for (const id of ['t-cpu', 't-mem', 't-temp', 't-rx', 't-tx']) $(`#${id}`).classList.remove('skel')
+  for (const id of ['t-rx', 't-tx']) $(`#${id}`).classList.remove('skel')
   if (netSummary) $('#t-net-sub').textContent = `This month ↓ ${fmtBytes(netSummary.month[0])} · ↑ ${fmtBytes(netSummary.month[1])}`
   else $('#t-net-sub').textContent = net.map(([k]) => k).join(' · ') || 'no network'
 
@@ -430,18 +514,18 @@ async function loadSystem() {
     `<div class="cores-grid${cores.length > 8 ? ' many' : ''}">${cores.map((v, i) => `<div class="bar-row"><span class="k">C${i}</span>${meterBar(v, level(v, 60, 85), cpuColor)}<span class="v">${v.toFixed(0)}%</span></div>`).join('')}</div>`
   $('#load').innerHTML = ['1 min', '5 min', '15 min'].map((k, i) => `<div class="pill"><small>Load · ${k}</small><b>${s.load[i].toFixed(2)}</b></div>`).join('') +
     `<div class="pill"><small>Threads</small><b>${s.cores}</b></div>`
-  const memColor = cssVar('--s-mem')
   $('#mem-total').textContent = `${fmtBytes(m.total)} RAM`
-  $('#storage').innerHTML =
-    `<div class="bar-row"><span class="k">Memory</span>${meterBar(memPct, level(memPct, 75, 90), memColor)}<span class="v">${fmtBytes(m.used)}<small>${memPct.toFixed(0)}%</small></span>` +
-    `<span class="note">${fmtBytes(m.available)} available of ${fmtBytes(m.total)}</span></div>` +
-    `<div class="bar-row"><span class="k">Swap</span>${meterBar(swapPct, level(swapPct, 60, 85), memColor)}<span class="v">${fmtBytes(m.swapUsed)}<small>${swapPct.toFixed(0)}%</small></span>` +
-    `<span class="note">${m.swapTotal ? `of ${fmtBytes(m.swapTotal)}` : 'no swap'}</span></div><div class="sep"></div>` +
-    s.disks.map((d) => {
+  gaugeGrid($('#storage'), [
+    { key: 'mem', label: 'Memory', pct: memPct, color: levelColor(memPct, 75, 90, '--s-mem'), sub: `${fmtBytes(m.used)} of ${fmtBytes(m.total)}`,
+      title: `${fmtBytes(m.available)} available of ${fmtBytes(m.total)}` },
+    { key: 'swap', label: 'Swap', pct: m.swapTotal ? swapPct : null, color: levelColor(swapPct, 60, 85, '--s-up'),
+      sub: m.swapTotal ? `${fmtBytes(m.swapUsed)} of ${fmtBytes(m.swapTotal)}` : 'no swap' },
+    ...s.disks.map((d) => {
       const pct = (d.used / d.total) * 100
-      return `<div class="bar-row"><span class="k">${esc(d.label)}</span>${meterBar(pct, level(pct, 80, 90), cssVar('--accent'))}<span class="v">${pct.toFixed(0)}%</span>` +
-        `<span class="note">${fmtBytes(d.used)} of ${fmtBytes(d.total)} · ${fmtBytes(d.total - d.used)} free · ${esc(d.path)}</span></div>`
-    }).join('')
+      return { key: `disk:${d.path}`, label: d.label, pct, color: levelColor(pct, 80, 90, '--accent'), sub: `${fmtBytes(d.total - d.used)} free`,
+        title: `${d.path}: ${fmtBytes(d.used)} of ${fmtBytes(d.total)} used` }
+    }),
+  ])
 
   live.push({ t: Date.now() / 1000, cpu: s.cpu, mem: memPct, temp: s.temp, rx, tx })
   while (live.length && live[0].t < Date.now() / 1000 - 7200) live.shift()
@@ -714,17 +798,22 @@ function renderAppView(d) {
   const u = d.usage, info = d.info || {}, on = d.state === 'active'
   $('#av-live-note').textContent = u ? 'Sampled every 3 seconds while this page is open' : on ? 'Usage isn’t available for this app' : 'Start the app to see live usage'
   if (u) {
+    gauge($('#g-av-cpu'), u.cpu, cssVar('--s-cpu'))
     $('#av-cpu').textContent = fmtCpu(u.cpu)
     $('#av-cpu-sub').textContent = `${u.cpuCores.toFixed(2)} of ${d.cores} cores`
     const [num, unit] = fmtBytes(u.mem).split(' ')
-    $('#av-mem').innerHTML = `${esc(num)}<small> ${esc(unit)}</small>`
-    $('#av-mem-sub').textContent = `${((u.mem / d.totalMem) * 100).toFixed(1)}% of RAM${u.peak ? ` · peak ${fmtBytes(u.peak)}` : ''}`
+    const memShare = (u.mem / d.totalMem) * 100
+    gauge($('#g-av-mem'), memShare, cssVar('--s-mem'))
+    $('#av-mem').innerHTML = `${esc(num)}<small>${esc(unit)}</small>`
+    $('#av-mem-cap').textContent = `${memShare.toFixed(1)}% of RAM`
+    $('#av-mem-sub').textContent = u.peak ? `peak ${fmtBytes(u.peak)}` : 'memory in use'
     $('#av-io').innerHTML = u.readRate == null ? '—' : `<span class="nv" title="read">${icon('down', 'sm')}${esc(fmtRate(u.readRate))}</span><span class="nv" title="written">${icon('up', 'sm')}${esc(fmtRate(u.writeRate))}</span>`
     $('#av-io-sub').textContent = `${fmtBytes(u.rd)} read · ${fmtBytes(u.wr)} written`
     $('#av-pids').textContent = u.pids ?? '–'
     $('#av-pids-sub').textContent = info.mainPid ? `main PID ${info.mainPid}` : info.restarts != null ? `${info.restarts} restart${info.restarts === 1 ? '' : 's'}` : 'running'
   } else {
     for (const k of ['cpu', 'mem', 'io', 'pids']) { $(`#av-${k}`).textContent = '—'; $(`#av-${k}-sub`).textContent = on ? 'not available' : 'not running' }
+    gauge($('#g-av-cpu'), null); gauge($('#g-av-mem'), null); $('#av-mem-cap').textContent = ''
   }
   $('#av-up').innerHTML = on && d.sinceTs ? `Up <b>${fmtUptime(Math.max(0, Date.now() / 1000 - d.sinceTs))}</b>` : 'Not running'
   // store apps: generated passwords, first-run notes, folders

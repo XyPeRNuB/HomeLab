@@ -161,29 +161,38 @@
     <!-- ============================================================ overview -->
     <section class="view" data-view="overview" id="overview" aria-label="Overview">
       <div class="tiles">
-        <article class="card tile" style="--s: var(--s-cpu)">
-          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-cpu"/></svg></span><span>CPU</span><span class="tile-badge" id="t-cpu-badge"></span></div>
-          <div class="tile-v"><span id="t-cpu" class="skel w-md"></span></div>
-          <div class="tile-s muted" id="t-cpu-sub">&nbsp;</div>
+        <article class="card tile g-tile" style="--s: var(--s-cpu)">
+          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-cpu"/></svg></span><span class="tile-t">CPU</span><span class="tile-badge" id="t-cpu-badge"></span></div>
+          <div class="g-body">
+            <div class="gauge" id="g-cpu"><div class="g-c"><span class="g-v" id="t-cpu"><span class="skel w-sm"></span></span><span class="g-cap" id="t-cpu-cap"></span></div></div>
+            <dl class="g-stats" id="t-cpu-stats"></dl>
+          </div>
           <canvas class="spark" id="sp-cpu" aria-hidden="true"></canvas>
         </article>
-        <article class="card tile" style="--s: var(--s-mem)">
-          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-memory"/></svg></span><span>Memory</span><span class="tile-badge" id="t-mem-badge"></span></div>
-          <div class="tile-v"><span id="t-mem" class="skel w-md"></span></div>
-          <div class="tile-s muted" id="t-mem-sub">&nbsp;</div>
+        <article class="card tile g-tile" style="--s: var(--s-mem)">
+          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-memory"/></svg></span><span class="tile-t">Memory</span><span class="tile-badge" id="t-mem-badge"></span></div>
+          <div class="g-body">
+            <div class="gauge" id="g-mem"><div class="g-c"><span class="g-v" id="t-mem"><span class="skel w-sm"></span></span><span class="g-cap" id="t-mem-cap"></span></div></div>
+            <dl class="g-stats" id="t-mem-stats"></dl>
+          </div>
           <canvas class="spark" id="sp-mem" aria-hidden="true"></canvas>
         </article>
-        <article class="card tile" style="--s: var(--s-temp)">
-          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-temp"/></svg></span><span>Temperature</span><span class="tile-badge" id="t-temp-badge"></span></div>
-          <div class="tile-v"><span id="t-temp" class="skel w-md"></span></div>
-          <div class="tile-s muted" id="t-temp-sub">&nbsp;</div>
+        <article class="card tile g-tile" style="--s: var(--s-temp)">
+          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-temp"/></svg></span><span class="tile-t">Temperature</span><span class="tile-badge" id="t-temp-badge"></span></div>
+          <div class="g-body">
+            <div class="gauge" id="g-temp"><div class="g-c"><span class="g-v" id="t-temp"><span class="skel w-sm"></span></span><span class="g-cap" id="t-temp-cap"></span></div></div>
+            <dl class="g-stats" id="t-temp-stats"></dl>
+          </div>
           <canvas class="spark" id="sp-temp" aria-hidden="true"></canvas>
         </article>
-        <a class="card tile tile-link" href="#network" style="--s: var(--s-down)">
-          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-activity"/></svg></span><span>Network</span><svg class="ic sm tile-go"><use href="#i-chev"/></svg></div>
-          <div class="tile-v net-v"><span class="nv"><svg class="ic sm" style="color: var(--s-down)"><use href="#i-down"/></svg><span id="t-rx" class="skel w-sm"></span></span><span class="nv"><svg class="ic sm" style="color: var(--s-up)"><use href="#i-up"/></svg><span id="t-tx" class="skel w-sm"></span></span></div>
+        <a class="card tile tile-link n-tile" href="#network" style="--s: var(--s-down)">
+          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-activity"/></svg></span><span class="tile-t">Network</span><svg class="ic sm tile-go"><use href="#i-chev"/></svg></div>
+          <div class="n-v">
+            <span class="nv" style="--c: var(--s-down)"><svg class="ic"><use href="#i-down"/></svg><span id="t-rx" class="skel w-sm"></span></span>
+            <span class="nv" style="--c: var(--s-up)"><svg class="ic"><use href="#i-up"/></svg><span id="t-tx" class="skel w-sm"></span></span>
+          </div>
           <div class="tile-s muted" id="t-net-sub">&nbsp;</div>
-          <canvas class="spark" id="sp-net" aria-hidden="true"></canvas>
+          <canvas class="spark n-spark" id="sp-net" aria-hidden="true"></canvas>
         </a>
       </div>
 
@@ -213,7 +222,7 @@
         </article>
         <article class="card" id="storage-card">
           <div class="card-h"><h3>Memory &amp; storage</h3><span class="muted sm" id="mem-total"></span></div>
-          <div id="storage" class="bars"></div>
+          <div id="storage" class="g-grid"></div>
         </article>
       </div>
     </section>
@@ -269,12 +278,12 @@
     <section class="view" data-view="network" id="network" aria-label="Network" hidden>
       <div class="net-now">
         <article class="card speed" style="--s: var(--s-down)">
-          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-down"/></svg></span><span>Download now</span></div>
+          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-down"/></svg></span><span class="tile-t">Download now</span></div>
           <div class="speed-v" id="nw-rx">–</div><div class="muted sm" id="nw-rx-sub">&nbsp;</div>
           <canvas class="spark tall" id="nw-sp-rx" aria-hidden="true"></canvas>
         </article>
         <article class="card speed" style="--s: var(--s-up)">
-          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-up"/></svg></span><span>Upload now</span></div>
+          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-up"/></svg></span><span class="tile-t">Upload now</span></div>
           <div class="speed-v" id="nw-tx">–</div><div class="muted sm" id="nw-tx-sub">&nbsp;</div>
           <canvas class="spark tall" id="nw-sp-tx" aria-hidden="true"></canvas>
         </article>
@@ -319,23 +328,25 @@
       <div class="card av-head" id="av-head"></div>
       <div class="card av-extra" id="av-extra" hidden></div>
       <div class="tiles" id="av-tiles">
-        <article class="card tile" style="--s: var(--s-cpu)">
-          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-cpu"/></svg></span><span>CPU</span></div>
-          <div class="tile-v" id="av-cpu">–</div><div class="tile-s muted" id="av-cpu-sub">&nbsp;</div>
+        <article class="card tile g-tile" style="--s: var(--s-cpu)">
+          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-cpu"/></svg></span><span class="tile-t">CPU</span></div>
+          <div class="g-body"><div class="gauge" id="g-av-cpu"><div class="g-c"><span class="g-v" id="av-cpu">–</span><span class="g-cap">of server</span></div></div>
+            <div class="tile-s muted" id="av-cpu-sub">&nbsp;</div></div>
           <canvas class="spark" id="av-sp-cpu" aria-hidden="true"></canvas>
         </article>
-        <article class="card tile" style="--s: var(--s-mem)">
-          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-memory"/></svg></span><span>RAM</span></div>
-          <div class="tile-v" id="av-mem">–</div><div class="tile-s muted" id="av-mem-sub">&nbsp;</div>
+        <article class="card tile g-tile" style="--s: var(--s-mem)">
+          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-memory"/></svg></span><span class="tile-t">RAM</span></div>
+          <div class="g-body"><div class="gauge" id="g-av-mem"><div class="g-c"><span class="g-v" id="av-mem">–</span><span class="g-cap" id="av-mem-cap"></span></div></div>
+            <div class="tile-s muted" id="av-mem-sub">&nbsp;</div></div>
           <canvas class="spark" id="av-sp-mem" aria-hidden="true"></canvas>
         </article>
         <article class="card tile" style="--s: var(--s-down)">
-          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-drive"/></svg></span><span>Disk activity</span></div>
+          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-drive"/></svg></span><span class="tile-t">Disk activity</span></div>
           <div class="tile-v net-v" id="av-io">–</div><div class="tile-s muted" id="av-io-sub">&nbsp;</div>
           <canvas class="spark" id="av-sp-io" aria-hidden="true"></canvas>
         </article>
         <article class="card tile" style="--s: var(--s-up)">
-          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-layers"/></svg></span><span>Processes</span></div>
+          <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-layers"/></svg></span><span class="tile-t">Processes</span></div>
           <div class="tile-v" id="av-pids">–</div><div class="tile-s muted" id="av-pids-sub">&nbsp;</div>
           <div class="tile-foot" id="av-up"></div>
         </article>
