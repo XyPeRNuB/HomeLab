@@ -279,12 +279,18 @@
       <div class="net-now">
         <article class="card speed" style="--s: var(--s-down)">
           <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-down"/></svg></span><span class="tile-t">Download now</span></div>
-          <div class="speed-v" id="nw-rx">–</div><div class="muted sm" id="nw-rx-sub">&nbsp;</div>
+          <div class="g-body">
+            <div class="gauge big" id="g-nw-rx"><div class="g-c"><span class="g-v" id="nw-rx">–</span><span class="g-cap">1 KB/s – 1 GB/s</span></div></div>
+            <dl class="g-stats" id="nw-rx-stats"></dl>
+          </div>
           <canvas class="spark tall" id="nw-sp-rx" aria-hidden="true"></canvas>
         </article>
         <article class="card speed" style="--s: var(--s-up)">
           <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-up"/></svg></span><span class="tile-t">Upload now</span></div>
-          <div class="speed-v" id="nw-tx">–</div><div class="muted sm" id="nw-tx-sub">&nbsp;</div>
+          <div class="g-body">
+            <div class="gauge big" id="g-nw-tx"><div class="g-c"><span class="g-v" id="nw-tx">–</span><span class="g-cap">1 KB/s – 1 GB/s</span></div></div>
+            <dl class="g-stats" id="nw-tx-stats"></dl>
+          </div>
           <canvas class="spark tall" id="nw-sp-tx" aria-hidden="true"></canvas>
         </article>
       </div>

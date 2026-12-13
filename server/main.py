@@ -26,7 +26,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 VERSION = "1.0.0"
@@ -169,28 +169,177 @@ def client_ip(request: Request):
     return peer
 
 
+# Browsers sign in on /login and get a session cookie: 12 hours, or 30 days with "stay signed in" (renewed
+# while it's used). The Home Lab apps and scripts keep using HTTP Basic. A session ends when its user's
+# password changes or the user is removed. Only a hash of each session token is stored.
+SESSION_COOKIE = "__Host-homelab"
+SESSION_SHORT = 12 * 3600
+SESSION_LONG = 30 * 86400
+_sessions = {}
+_sessions_lock = threading.Lock()
+PUBLIC_PATHS = {"/login", "/api/login", "/static/login.js", "/static/Inter.woff2", "/static/icons/icon-32.png", "/static/icons/icon-180.png"}
+APP_AGENT = re.compile(r"HomeLab(Android|Desktop)/")
+
+
+def _sessions_file():
+    return STATE / "sessions.json"
+
+
+def load_sessions():
+    try:
+        data = json.loads(_sessions_file().read_text())
+        now = time.time()
+        _sessions.update({k: v for k, v in data.items() if v.get("exp", 0) > now})
+    except (OSError, ValueError, AttributeError):
+        pass
+
+
+def save_sessions():
+    try:
+        tmp = STATE / "sessions.json.tmp"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            json.dump(_sessions, f)
+        tmp.replace(_sessions_file())
+    except OSError:
+        pass
+
+
+def login_fp(user, stored=None):
+    """Changes when the user's password changes, so old sessions stop working."""
+    stored = stored if stored is not None else (CFG.get("users") or {}).get(user)
+    return hashlib.sha256(stored.encode()).hexdigest()[:24] if stored else None
+
+
+def new_session(user, remember, stored=None):
+    token = secrets.token_urlsafe(32)
+    now = time.time()
+    with _sessions_lock:
+        for k in [k for k, v in _sessions.items() if v["exp"] <= now]:
+            del _sessions[k]
+        _sessions[hashlib.sha256(token.encode()).hexdigest()] = {
+            "u": user, "fp": login_fp(user, stored), "long": bool(remember),
+            "exp": now + (SESSION_LONG if remember else SESSION_SHORT), "made": int(now)}
+        save_sessions()
+    return token
+
+
+def session_of(request):
+    """(key, record) for a valid session cookie, else (None, None)."""
+    token = request.cookies.get(SESSION_COOKIE, "")
+    if not token or len(token) > 100:
+        return None, None
+    key = hashlib.sha256(token.encode()).hexdigest()
+    rec = _sessions.get(key)
+    if not rec or rec["exp"] <= time.time() or not rec.get("fp") or rec["fp"] != login_fp(rec["u"]):
+        return None, None
+    return key, rec
+
+
+def set_session_cookie(response, token, remember):
+    response.set_cookie(SESSION_COOKIE, token, max_age=SESSION_LONG if remember else None, path="/",
+                        secure=True, httponly=True, samesite="lax")
+
+
+def end_sessions(user=None, key=None):
+    with _sessions_lock:
+        for k in [k for k, v in _sessions.items() if k == key or (user and v["u"] == user)]:
+            del _sessions[k]
+        save_sessions()
+
+
+def safe_next(nxt):
+    nxt = str(nxt or "/")
+    return nxt if nxt.startswith("/") and not nxt.startswith(("//", "/\\")) and len(nxt) < 300 else "/"
+
+
+def harden(request, r):
+    r.headers.setdefault("X-Content-Type-Options", "nosniff")
+    r.headers.setdefault("X-Frame-Options", "DENY")
+    r.headers.setdefault("Referrer-Policy", "same-origin")
+    if request.url.path.startswith("/api/"):
+        r.headers.setdefault("Cache-Control", "no-store")
+    return r
+
+
 @app.middleware("http")
 async def require_login(request: Request, call_next):
     CFG.reload()
     ip = client_ip(request)
     now = time.time()
     _fails[ip] = [t for t in _fails[ip] if now - t < 600]
+    path = request.url.path
     if len(_fails[ip]) >= 10:
+        if path == "/api/login":
+            return JSONResponse({"detail": "Too many wrong logins. Try again in 10 minutes."}, status_code=429)
         return PlainTextResponse("Too many wrong logins. Try again in 10 minutes.", status_code=429)
-    user = await asyncio.to_thread(login_user, request.headers.get("authorization", ""))
+    if path in PUBLIC_PATHS:
+        return harden(request, await call_next(request))
+    key, rec = session_of(request)
+    user = rec["u"] if rec else await asyncio.to_thread(login_user, request.headers.get("authorization", ""))
     if user:
         request.state.user = user
+        request.state.session = key
         r = await call_next(request)
-        r.headers.setdefault("X-Content-Type-Options", "nosniff")
-        r.headers.setdefault("X-Frame-Options", "DENY")
-        r.headers.setdefault("Referrer-Policy", "same-origin")
-        if request.url.path.startswith("/api/"):
-            r.headers.setdefault("Cache-Control", "no-store")
-        return r
+        if rec and rec["long"] and rec["exp"] - now < SESSION_LONG - 86400:
+            # "stay signed in" keeps going while it's used: renewed at most once a day
+            with _sessions_lock:
+                rec["exp"] = now + SESSION_LONG
+                save_sessions()
+            set_session_cookie(r, request.cookies[SESSION_COOKIE], True)
+        return harden(request, r)
     if user is False:
         _fails[ip].append(now)
+    agent = request.headers.get("user-agent", "")
+    if user is None and not APP_AGENT.search(agent):
+        # a browser without a login: pages go to the sign-in page, the page's own requests get a plain 401
+        if request.method == "GET" and not path.startswith(("/api/", "/static/")):
+            q = f"?next={urllib.parse.quote(safe_next(path))}" if path != "/" else ""
+            return RedirectResponse(f"/login{q}", status_code=303, headers={"Cache-Control": "no-store"})
+        return JSONResponse({"detail": "Signed out", "login": True}, status_code=401, headers={"Cache-Control": "no-store"})
     return Response("Login required", status_code=401,
                     headers={"WWW-Authenticate": 'Basic realm="Home Lab", charset="UTF-8"', "Cache-Control": "no-store"})
+
+
+@app.get("/login")
+def login_page(request: Request):
+    if session_of(request)[1]:
+        return RedirectResponse(safe_next(request.query_params.get("next")), status_code=303)
+    return FileResponse(HERE / "static" / "login.html", headers={"Cache-Control": "no-cache"})
+
+
+@app.post("/api/login")
+async def api_login(request: Request):
+    need_header(request)
+    try:
+        body = await request.json()
+    except ValueError:
+        raise HTTPException(400, "Bad request")
+    user = str(body.get("user") or "").strip()[:64]
+    password = str(body.get("password") or "")[:1024]
+    remember = bool(body.get("remember"))
+    users = CFG.get("users") or {}
+    ok = user in users and await asyncio.to_thread(verify_password, users[user], password)
+    if not ok:
+        _fails[client_ip(request)].append(time.time())
+        left = 10 - len(_fails[client_ip(request)])
+        raise HTTPException(401, "Wrong username or password." + (f" {left} tries left." if 0 < left <= 3 else ""))
+    r = JSONResponse({"ok": True, "user": user})
+    set_session_cookie(r, new_session(user, remember, users[user]), remember)
+    return r
+
+
+@app.post("/api/logout")
+async def api_logout(request: Request):
+    need_header(request)
+    body = await request.json() if request.headers.get("content-type", "").startswith("application/json") else {}
+    if body.get("everywhere"):
+        end_sessions(user=request.state.user)
+    elif getattr(request.state, "session", None):
+        end_sessions(key=request.state.session)
+    r = JSONResponse({"ok": True})
+    r.delete_cookie(SESSION_COOKIE, path="/", secure=True, httponly=True, samesite="lax")
+    return r
 
 
 def need_header(request: Request):
@@ -1483,6 +1632,7 @@ def api_settings(request: Request):
     dv = run(["docker", "version", "--format", "{{.Server.Version}}"], timeout=8)
     return {
         "name": CFG.name, "version": VERSION, "user": getattr(request.state, "user", None),
+        "session": bool(getattr(request.state, "session", None)),
         "users": sorted((CFG.get("users") or {}).keys()), "fingerprint": cert_fingerprint(), "port": CFG.get("port") or 8443,
         "store": CFG.store, "power": CFG.power, "os": os_name(), "kernel": os.uname().release, "host": os.uname().nodename,
         "python": ".".join(map(str, __import__("sys").version_info[:3])),
@@ -1501,9 +1651,14 @@ async def api_set_password(request: Request):
         raise HTTPException(400, "Usernames: 1–32 letters, digits, . _ @ or -")
     if len(pw) < 8:
         raise HTTPException(400, "Use at least 8 characters.")
-    helper("user", "set", user, input=hash_password(pw) + "\n")
+    stored = hash_password(pw)
+    helper("user", "set", user, input=stored + "\n")
     _good.clear()
-    return {"ok": True}
+    end_sessions(user=user)
+    r = JSONResponse({"ok": True})
+    if user == getattr(request.state, "user", None) and getattr(request.state, "session", None):
+        set_session_cookie(r, new_session(user, True, stored), True)
+    return r
 
 
 @app.post("/api/settings/remove-user")
@@ -1515,6 +1670,7 @@ async def api_remove_user(request: Request):
         raise HTTPException(400, "You can't remove the login you're using.")
     helper("user", "remove", user)
     _good.clear()
+    end_sessions(user=user)
     return {"ok": True}
 
 
@@ -1604,6 +1760,7 @@ async def start_background():
     global _bg
     STATE.mkdir(parents=True, exist_ok=True)
     load_history()
+    load_sessions()
     sampler.sample()
     traffic.add(sampler.net_raw)
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Sign-in page for browsers with "Stay signed in for 30 days" (renewed while you use it), Sign out and
+  Sign out everywhere; changing a password signs that login out of other browsers. The apps and scripts
+  keep using HTTP Basic
+- Round gauges on the overview (CPU, memory, temperature), Memory & storage and app pages; glowing graph
+  lines that end in a dot at the latest value
+- Network page: speedometers for live download and upload, and download/upload split rings on the totals
+
 ## 1.0.0
 
 First release.

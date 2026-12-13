@@ -52,13 +52,22 @@ const toast = (msg, bad = false) => {
   clearTimeout(toast.timer)
   toast.timer = setTimeout(() => (t.className = 'toast'), 4200)
 }
+// a browser whose sign-in ran out goes back to the sign-in page (the apps sign in by themselves)
+const IN_APP = /HomeLab(Android|Desktop)\//.test(navigator.userAgent)
+const signedOut = (r) => {
+  if (r.status !== 401 || IN_APP) return false
+  location.replace(`/login?next=${encodeURIComponent(location.pathname + location.hash)}`)
+  return true
+}
 const getJSON = async (url) => {
   const r = await fetch(url, { cache: 'no-store' })
+  if (signedOut(r)) throw new Error('Signed out')
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || `HTTP ${r.status}`)
   return r.json()
 }
 const post = async (url, body) => {
   const r = await fetch(url, { method: 'POST', headers: { ...H, 'content-type': 'application/json' }, body: JSON.stringify(body || {}) })
+  if (signedOut(r)) throw new Error('Signed out')
   const b = await r.json().catch(() => ({}))
   if (!r.ok) throw new Error(b.detail || `HTTP ${r.status}`)
   return b
@@ -109,6 +118,14 @@ function gaugeGrid(box, items) {
     $('.mg-s', m).textContent = it.sub
     m.title = it.title || ''
   })
+}
+// Two-colour ring: how a total splits into download and upload
+const splitRing = ([rx, tx]) => {
+  const all = rx + tx, a = all ? (rx / all) * 100 : 0, gap = all && rx && tx ? 1.5 : 0
+  const arc = (cls, len, off) => (len > gap ? `<circle class="${cls}" cx="30" cy="30" r="24" pathLength="100" stroke-dasharray="${(len - gap).toFixed(2)} 100" stroke-dashoffset="${(-off).toFixed(2)}"/>` : '')
+  return `<div class="split" title="${all ? `${a.toFixed(0)}% download · ${(100 - a).toFixed(0)}% upload` : 'nothing yet'}"><svg viewBox="0 0 60 60" aria-hidden="true">` +
+    `<circle class="s-track" cx="30" cy="30" r="24"/>${all ? arc('s-rx', a, 0) + arc('s-tx', 100 - a, a) : ''}</svg>` +
+    `<span><b>${all ? `${a.toFixed(0)}<small>%</small>` : '–'}</b>${all ? '<i>down</i>' : ''}</span></div>`
 }
 const gStats = (rows) => rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join('')
 const levelColor = (v, warn, bad, base) => cssVar(v >= bad ? '--bad' : v >= warn ? '--warn' : base)
@@ -1272,14 +1289,20 @@ async function loadNetwork() {
   netLive.push({ t: Date.now() / 1000, rx: d.now.rx, tx: d.now.tx })
   while (netLive.length && netLive[0].t < Date.now() / 1000 - 180) netLive.shift()
   if (view !== 'network') return
-  $('#nw-rx').innerHTML = speedHtml(d.now.rx)
-  $('#nw-tx').innerHTML = speedHtml(d.now.tx)
-  const peak = (k) => Math.max(0, ...netLive.map((p) => p[k]))
-  $('#nw-rx-sub').textContent = `peak ${fmtRate(peak('rx'))} in the last ${Math.max(1, Math.round((netLive.at(-1).t - netLive[0].t) / 60))} min`
-  $('#nw-tx-sub').textContent = `peak ${fmtRate(peak('tx'))} in the last ${Math.max(1, Math.round((netLive.at(-1).t - netLive[0].t) / 60))} min`
+  const mins = Math.max(1, Math.round((netLive.at(-1).t - netLive[0].t) / 60))
+  for (const [k, i, color] of [['rx', 0, '--s-down'], ['tx', 1, '--s-up']]) {
+    // speedometer on a log scale: 1 KB/s at the start, 1 GB/s (beyond gigabit Ethernet) at the top
+    const v = d.now[k]
+    gauge($(`#g-nw-${k}`), v > 1000 ? ((Math.log10(v) - 3) / 6) * 100 : 0, cssVar(color))
+    $(`#nw-${k}`).innerHTML = speedHtml(v)
+    const vals = netLive.map((p) => p[k])
+    $(`#nw-${k}-stats`).innerHTML = gStats([[`Peak ${mins} min`, esc(fmtRate(Math.max(0, ...vals)))],
+      [`Average ${mins} min`, esc(fmtRate(vals.reduce((a, b) => a + b, 0) / vals.length))], ['Today', esc(fmtBytes(d.today[i]))]])
+  }
   const tot = (label, sub, pair, ic) => `<article class="card tot"><div class="tot-h">${icon(ic, 'sm')}<span>${label}</span></div>
-    <div class="tot-v">${esc(fmtBytes(pair[0] + pair[1]))}</div>
-    <div class="tot-s"><span>${icon('down', 'sm')}${esc(fmtBytes(pair[0]))}</span><span>${icon('up', 'sm')}${esc(fmtBytes(pair[1]))}</span></div><small class="muted">${sub}</small></article>`
+    <div class="tot-row"><div><div class="tot-v">${esc(fmtBytes(pair[0] + pair[1]))}</div>
+    <div class="tot-s"><span>${icon('down', 'sm')}${esc(fmtBytes(pair[0]))}</span><span>${icon('up', 'sm')}${esc(fmtBytes(pair[1]))}</span></div></div>${splitRing(pair)}</div>
+    <small class="muted">${sub}</small></article>`
   const now = new Date()
   setSub('#nw-totals',
     tot('Today', now.toLocaleDateString([], { weekday: 'long' }), d.today, 'clock') +
@@ -1344,7 +1367,8 @@ async function loadSettings() {
       <div class="pw-form"><label class="lbl">Username<input class="field" id="pw-user" value="${esc(s.user || '')}" autocomplete="username"></label>
       <label class="lbl">New password<input class="field" id="pw-pass" type="password" autocomplete="new-password" placeholder="at least 8 characters"></label>
       <button class="btn primary" id="pw-save">Save login</button></div>
-      <small class="muted">Enter a new username to add another login, or your own to change its password.</small>`, 'Who can open Home Lab'),
+      <small class="muted">Enter a new username to add another login, or your own to change its password. Changing a password signs that login out of every other browser.</small>
+      ${s.session ? `<div class="sign-out"><button class="btn" data-logout>${icon('power', 'sm')}Sign out</button><button class="btn ghost" data-logout="everywhere">Sign out everywhere</button></div>` : ''}`, 'Who can open Home Lab'),
     card('App Store', 'grid', `
       <label class="lbl">Shared data folder <small class="muted">mounted into media, download and file apps</small><span class="inline"><input class="field mono" id="st-data" value="${esc(s.store.dataDir)}"><button class="btn" data-set="store.dataDir" data-from="st-data">Save</button></span></label>
       <div class="row3"><label class="lbl">User ID (PUID)<span class="inline"><input class="field mono" id="st-puid" value="${s.store.puid}" inputmode="numeric"><button class="btn" data-set="store.puid" data-from="st-puid" data-num>Save</button></span></label>
@@ -1371,6 +1395,12 @@ async function loadSettings() {
   setSub('#set-grid', html.join(''))
 }
 document.addEventListener('click', async (e) => {
+  const lo = e.target.closest('[data-logout]')
+  if (lo) {
+    try { await post('/api/logout', { everywhere: lo.dataset.logout === 'everywhere' }) } catch (x) { return toast(x.message, true) }
+    location.replace('/login')
+    return
+  }
   const b = e.target.closest('[data-set]')
   if (b) {
     let value = $(`#${b.dataset.from}`).value.trim()

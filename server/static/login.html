@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a0b0f">
+<meta name="robots" content="noindex">
+<title>Sign in · Home Lab</title>
+<link rel="icon" type="image/png" sizes="32x32" href="/static/icons/icon-32.png">
+<link rel="apple-touch-icon" href="/static/icons/icon-180.png">
+<style>
+@font-face { font-family: 'Inter'; src: url('/static/Inter.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+:root {
+  --bg: #0a0b0f; --card: #12141a; --card-3: #1d2029; --line: rgba(255, 255, 255, .07); --line-2: rgba(255, 255, 255, .12);
+  --text: #eceef3; --text-2: #a7acba; --text-3: #8a8f9e;
+  --accent: #8b8aff; --bad: #ff6b6b; --good: #2fbf86;
+  --ease: cubic-bezier(.2, .8, .2, 1);
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; }
+body {
+  min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px;
+  background: radial-gradient(60% 50% at 50% 0%, rgba(139, 138, 255, .16), transparent 70%), radial-gradient(50% 40% at 85% 100%, rgba(0, 168, 136, .08), transparent 70%), var(--bg);
+  color: var(--text); font: 15px/1.5 Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased;
+}
+main { width: 100%; max-width: 380px; }
+.card {
+  position: relative; padding: 34px 28px 26px; border-radius: 22px; border: 1px solid var(--line);
+  background: radial-gradient(120% 70% at 50% 0%, rgba(139, 138, 255, .10), transparent 60%), var(--card);
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .7);
+}
+.logo { position: relative; width: 92px; height: 92px; margin: 0 auto 18px; display: grid; place-items: center; }
+.logo svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.logo .track { fill: none; stroke: rgba(255, 255, 255, .06); stroke-width: 4; }
+.logo .arc { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 72 100;
+  transform: rotate(-90deg); transform-origin: 50px 50px; filter: drop-shadow(0 0 6px rgba(139, 138, 255, .75));
+  animation: sweep 1.2s var(--ease) both; }
+.logo.busy .arc { animation: spin 1s linear infinite; stroke-dasharray: 30 100; }
+@keyframes sweep { from { stroke-dasharray: 0 100; } }
+@keyframes spin { to { transform: rotate(270deg); } }
+.logo img { width: 58px; height: 58px; border-radius: 15px; }
+h1 { margin: 0; text-align: center; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+.sub { margin: 4px 0 24px; text-align: center; color: var(--text-2); font-size: 14px; }
+label.f { display: block; margin-bottom: 14px; }
+label.f span { display: block; margin-bottom: 6px; color: var(--text-3); font-size: 11.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+input[type=text], input[type=password] {
+  width: 100%; height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--card-3);
+  color: var(--text); font: inherit; outline: none; transition: border-color .2s, box-shadow .2s;
+}
+input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(139, 138, 255, .25); }
+.pw { position: relative; }
+.pw input { padding-right: 48px; }
+.eye { position: absolute; right: 4px; top: 4px; width: 38px; height: 38px; border: 0; border-radius: 9px; background: none; color: var(--text-3); cursor: pointer; display: grid; place-items: center; }
+.eye:hover { color: var(--text); background: rgba(255, 255, 255, .05); }
+.eye svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.remember { display: flex; align-items: center; gap: 10px; margin: 4px 0 20px; cursor: pointer; user-select: none; color: var(--text-2); font-size: 14px; }
+.remember input { position: absolute; opacity: 0; pointer-events: none; }
+.remember .sw { flex: none; width: 38px; height: 22px; border-radius: 99px; background: var(--card-3); border: 1px solid var(--line-2); position: relative; transition: background .2s, border-color .2s; }
+.remember .sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--text-3); transition: transform .25s var(--ease), background .2s; }
+.remember input:checked + .sw { background: var(--accent); border-color: var(--accent); }
+.remember input:checked + .sw::after { transform: translateX(16px); background: #fff; }
+.remember input:focus-visible + .sw { box-shadow: 0 0 0 3px rgba(139, 138, 255, .35); }
+button.go {
+  width: 100%; height: 48px; border: 0; border-radius: 12px; cursor: pointer; font: inherit; font-weight: 650; color: #fff;
+  background: linear-gradient(180deg, #9d9cff, #7473ee); box-shadow: 0 10px 30px -10px rgba(139, 138, 255, .8);
+  transition: transform .15s, filter .2s;
+}
+button.go:hover { filter: brightness(1.08); }
+button.go:active { transform: translateY(1px); }
+button.go:disabled { opacity: .7; cursor: default; }
+.err { min-height: 20px; margin: -6px 0 12px; color: var(--bad); font-size: 13.5px; text-align: center; }
+.foot { margin-top: 18px; text-align: center; color: var(--text-3); font-size: 12.5px; }
+.shake { animation: shake .4s; }
+@keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
+@media (prefers-reduced-motion: reduce) { .logo .arc, .shake { animation: none; } }
+</style>
+</head>
+<body>
+<main>
+  <form class="card" id="f" autocomplete="on" novalidate>
+    <div class="logo" id="logo" aria-hidden="true">
+      <svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="47"/><circle class="arc" cx="50" cy="50" r="47" pathLength="100"/></svg>
+      <img src="/static/icons/icon-180.png" alt="">
+    </div>
+    <h1>Home Lab</h1>
+    <p class="sub">Sign in to your server</p>
+    <label class="f"><span>Username</span><input type="text" id="user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
+    <label class="f"><span>Password</span>
+      <span class="pw"><input type="password" id="pass" name="password" autocomplete="current-password" required>
+        <button type="button" class="eye" id="eye" aria-label="Show password"><svg viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></span></label>
+    <label class="remember"><input type="checkbox" id="remember" checked><span class="sw"></span><span>Stay signed in for 30 days</span></label>
+    <div class="err" id="err" role="alert"></div>
+    <button class="go" id="go" type="submit">Sign in</button>
+    <p class="foot">Untick on a shared computer: you'll be signed out when the browser closes.</p>
+  </form>
+</main>
+<script src="/static/login.js"></script>
+</body>
+</html>

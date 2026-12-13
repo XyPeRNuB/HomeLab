@@ -13,6 +13,14 @@ for _ in $(seq 1 60); do curl -sk -o /dev/null https://127.0.0.1:8443/ && break;
 api() { curl -sk -u "$U:$P" "https://127.0.0.1:8443$1"; }
 setx() { curl -sk -u "$U:$P" -H 'x-homelab: 1' -H 'content-type: application/json' -d "$2" "https://127.0.0.1:8443$1"; }
 [ "$(curl -sk -o /dev/null -w '%{http_code}' https://127.0.0.1:8443/api/system)" = 401 ] || fail "no login asked"
+# browsers: sign-in page, session cookie, sign out
+[ "$(curl -sk -o /dev/null -w '%{http_code}' https://127.0.0.1:8443/)" = 303 ] || fail "no sign-in redirect"
+[ "$(curl -sk -o /dev/null -w '%{http_code}' https://127.0.0.1:8443/login)" = 200 ] || fail "sign-in page"
+[ "$(curl -sk -o /dev/null -w '%{http_code}' -X POST -H 'x-homelab: 1' -H 'content-type: application/json' -d "{\"user\":\"$U\",\"password\":\"wrong-pass\"}" https://127.0.0.1:8443/api/login)" = 401 ] || fail "wrong sign-in accepted"
+curl -sk -c /tmp/hl-jar -o /dev/null -X POST -H 'x-homelab: 1' -H 'content-type: application/json' -d "{\"user\":\"$U\",\"password\":\"$P\",\"remember\":true}" https://127.0.0.1:8443/api/login
+[ "$(curl -sk -b /tmp/hl-jar -o /dev/null -w '%{http_code}' https://127.0.0.1:8443/api/system)" = 200 ] || fail "session cookie"
+curl -sk -b /tmp/hl-jar -o /dev/null -X POST -H 'x-homelab: 1' https://127.0.0.1:8443/api/logout
+[ "$(curl -sk -b /tmp/hl-jar -o /dev/null -w '%{http_code}' https://127.0.0.1:8443/api/system)" = 401 ] || fail "sign out"
 api /api/system | python3 -c 'import json,sys; d=json.load(sys.stdin); assert "cpu" in d and d["memory"]["total"] > 0' || fail "/api/system"
 api /api/network | python3 -c 'import json,sys; d=json.load(sys.stdin); assert "month" in d and len(d["days"]) == 30' || fail "/api/network"
 api /api/store | python3 -c 'import json,sys; d=json.load(sys.stdin); assert len(d["apps"]) >= 60, len(d["apps"])' || fail "/api/store"

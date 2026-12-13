@@ -196,6 +196,9 @@ sudo homelab uninstall         remove it (--purge also removes settings and app 
 
 - Home Lab runs as its own unprivileged `homelab` user and serves **HTTPS** with its own login
   (scrypt password hashes; 10 wrong tries in 10 minutes locks that address out for 10 minutes).
+  Browsers sign in on a sign-in page and get an HttpOnly, Secure session cookie: 12 hours, or 30 days
+  with "stay signed in". Only a hash of each session is stored, and changing a password ends that
+  login's other sessions. The apps and scripts use HTTP Basic.
 - Anything that needs root goes through one small helper (`/opt/homelab/helper`), the only thing
   the sudo rule allows. It checks every request: valid service names only, never the system's own
   units (dbus, journald, logind…), whitelisted settings only, no system folders as data folders,
