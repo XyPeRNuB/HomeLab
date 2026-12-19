@@ -15,6 +15,11 @@ The project icon contains a version of the Debian swirl, the
 [Debian Open Use Logo](https://www.debian.org/logos/), © Software in the Public Interest, Inc.
 Home Lab is not affiliated with or endorsed by the Debian project.
 
+Jellyfin themes and plugins offered in the App Store (`server/extras/jellyfin.json`) were picked with the help of
+[awesome-jellyfin](https://github.com/awesome-jellyfin/awesome-jellyfin). None of them is included: a theme is an
+`@import` of its author's CSS, previews load from the author's repository, and plugins download from their own
+repositories when you choose them. Each keeps its own license and belongs to its authors.
+
 Apps in the App Store are separate projects run from their own Docker images; Home Lab
 doesn't ship or modify them. Each keeps its own license. Their logos are shown only to identify each app; Home Lab
 isn't affiliated with or endorsed by any of them.

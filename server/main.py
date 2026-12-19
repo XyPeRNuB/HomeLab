@@ -38,6 +38,8 @@ CATALOG = {a["id"]: a for a in json.loads((HERE / "catalog.json").read_text())["
 _tools = json.loads((HERE / "tools.json").read_text())
 TOOLS = {t["id"]: t for t in _tools["tools"]}  # command-line tools, installed by the helper with the distro's packages
 TOOLS_CATEGORY = _tools["category"]
+# themes and plugins offered with a store app (server/extras/<name>.json), e.g. Jellyfin's
+EXTRAS = {c["extras"]: json.loads((HERE / "extras" / f"{c['extras']}.json").read_text()) for c in CATALOG.values() if c.get("extras")}
 UNIT_RE = re.compile(r"^[A-Za-z0-9@._:-]+$")
 APP_ID_RE = re.compile(r"^[a-z0-9][a-z0-9_-]*$")
 
@@ -1175,7 +1177,132 @@ def chosen_login(c, body):
     return {"user": user, "password": pw} if user or pw else None
 
 
-def install_job(job, c, inputs, image, login=None):
+# --------------------------------------------------------------- extras ----
+def extras_of(c):
+    return EXTRAS.get(c.get("extras") or "")
+
+
+def chosen_extras(c, raw):
+    """A theme/add-ons/plugins choice from the store window, checked against the app's extras list (or None)."""
+    ext = extras_of(c)
+    if not ext or not isinstance(raw, dict):
+        return None
+    theme, variant = str(raw.get("theme") or ""), str(raw.get("variant") or "")
+    if theme:
+        t = next((t for t in ext["themes"] if t["id"] == theme), None)
+        if not t:
+            raise HTTPException(400, "unknown theme")
+        if not any(v["id"] == variant for v in t["variants"]):
+            variant = t["variants"][0]["id"]
+    else:
+        variant = ""
+    addons = [str(a) for a in raw.get("addons") or []]
+    plugins = [str(p) for p in raw.get("plugins") or []]
+    known_a, known_p = {a["id"] for a in ext.get("addons") or []}, {p["id"] for p in ext["plugins"] if not p.get("hidden")}
+    if not set(addons) <= known_a or not set(plugins) <= known_p:
+        raise HTTPException(400, "unknown add-on or plugin")
+    return {"theme": theme, "variant": variant, "addons": sorted(set(addons)), "plugins": sorted(set(plugins))}
+
+
+def app_abi(image):
+    """The app's own version from its image (linuxserver labels it, e.g. 12.4ubu2604-ls64 -> 12.4.0)."""
+    code, out, _ = run(["docker", "image", "inspect", "-f",
+                        '{{index .Config.Labels "org.opencontainers.image.version"}} {{index .Config.Labels "build_version"}}', image], timeout=30)
+    m = re.search(r"(?<![\d.])(\d{1,3})\.(\d{1,3})(?:\.(\d{1,4}))?", out if code == 0 else "")
+    return f"{m.group(1)}.{m.group(2)}.{m.group(3) or 0}" if m else None
+
+
+def apply_extras(job, c, sel, image, quiet=False):
+    """Theme and plugins into the app's settings, while it's stopped. Problems with single plugins are reported, not fatal."""
+    abi = app_abi(image)
+    if not abi:
+        job_log(job, "Couldn't tell which version this is, so no themes or plugins were added.")
+        return False
+    names = {p["id"]: p["name"] for p in extras_of(c)["plugins"]}
+    if sel["plugins"] and not quiet:
+        job_log(job, f"Adding {len(sel['plugins'])} plugin(s) for version {abi}: {', '.join(names[p] for p in sel['plugins'])}…")
+    out = helper("extras", c["id"], abi, input=json.dumps(sel), timeout=1200)
+    if quiet:
+        return "#fresh" in out.splitlines()
+    labels = {"#installed": "Added", "#kept": "Already there", "#removed": "Removed", "#skipped": "Skipped", "#failed": "Couldn't add"}
+    ok = True
+    job["extrasFresh"] = "#fresh" in out.splitlines()
+    for line in out.splitlines():
+        kind, _, rest = line.partition("\t")
+        if kind in labels:
+            job_log(job, f"{labels[kind]}: {rest.replace(chr(9), ' – ')}")
+            ok = ok and kind != "#failed"
+        elif kind == "#theme":
+            t = next((t for t in extras_of(c)["themes"] if t["id"] == rest), None)
+            addons = {a["id"]: a["name"] for a in extras_of(c).get("addons") or []}
+            job_log(job, f"Theme: {t['name'] if t else 'Jellyfin default'}" + (f" + {', '.join(addons.get(x, x) for x in sel['addons'])}" if sel["addons"] else ""))
+    return ok
+
+
+def finish_first_start(job, c, sel, image):
+    """Jellyfin resets its plugin repository list on its very first start: wait for that, then put ours back."""
+    ready = extras_of(c).get("readyLog") or "Startup complete"
+    job_log(job, f"Waiting for {c['name']}'s first start…")
+    name = f"homelab-{c['id']}"
+    for _ in range(90):
+        time.sleep(2)
+        code, out, err = run(["docker", "logs", name], timeout=20)
+        if ready in out + err:
+            break
+    else:
+        job_log(job, "It's taking long to start; its plugins work, but they won't update by themselves until you apply extras again.")
+        return
+    run(["docker", "stop", "-t", "30", name], timeout=90)
+    try:
+        apply_extras(job, c, sel, image, quiet=True)
+        job_log(job, "Plugin repositories added, so the plugins keep updating.")
+    except HTTPException as e:
+        job_log(job, f"Couldn't add the plugin repositories ({e.detail}).")
+    finally:
+        run(["docker", "start", name], timeout=120)
+
+
+def extras_job(job, c, sel):
+    rec = store_record(c["id"])
+    if not rec:
+        raise RuntimeError("not installed")
+    name = f"homelab-{c['id']}"
+    job_log(job, f"Stopping {c['name']} for a moment…")
+    run(["docker", "stop", "-t", "30", name], timeout=90)
+    try:
+        ok = apply_extras(job, c, sel, rec["image"])
+    finally:
+        job_log(job, f"Starting {c['name']}…")
+        code, out, err = run(["docker", "start", name], timeout=120)
+        if code:
+            raise RuntimeError((err or out).strip()[-400:] or "docker start failed")
+    rec["extras"] = sel
+    rec_file = STATE / "store" / f"{c['id']}.json"
+    tmp = rec_file.with_suffix(".tmp")
+    tmp.write_text(json.dumps(rec, indent=1))
+    os.chmod(tmp, 0o600)
+    tmp.replace(rec_file)
+    job_log(job, "Done. Reload its page (Ctrl+F5) to see the new look." if ok else "Done, but some extras couldn't be added (see above).")
+
+
+@app.get("/api/store/{app_id}/extras")
+def api_store_extras(app_id: str):
+    c = CATALOG.get(app_id)
+    ext = extras_of(c) if c else None
+    if not ext:
+        raise HTTPException(404, "this app has no extras")
+    rec = store_record(app_id)
+    hidden = {p["id"]: p["name"] for p in ext["plugins"] if p.get("hidden")}
+    plugins = [{k: p.get(k) for k in ("id", "name", "group", "description", "website", "note")}
+               | {"needs": [hidden[r] for r in p.get("requires") or [] if r in hidden]} for p in ext["plugins"] if not p.get("hidden")]
+    themes = [{k: t[k] for k in ("id", "name", "author", "website", "description", "preview")}
+              | {"variants": [{"id": v["id"], "name": v["name"]} for v in t["variants"]]} for t in ext["themes"]]
+    return {"about": ext["about"], "groups": ext["groups"], "recommended": ext["recommended"], "themes": themes,
+            "addons": [{k: a[k] for k in ("id", "name", "author", "website", "description")} for a in ext.get("addons") or []],
+            "plugins": plugins, "current": (rec or {}).get("extras")}
+
+
+def install_job(job, c, inputs, image, login=None, extras=None):
     s = CFG.store
     app_id = c["id"]
     rec_file = STATE / "store" / f"{app_id}.json"
@@ -1244,11 +1371,20 @@ def install_job(job, c, inputs, image, login=None):
     if run_streaming(job, ["docker", "pull", image]) != 0:
         raise RuntimeError("couldn't download the image")
     run(["docker", "rm", "-f", f"homelab-{app_id}"], timeout=60)
+    if extras and (extras["theme"] or extras["addons"] or extras["plugins"]):
+        job_log(job, "Adding the theme and plugins you picked…")
+        try:
+            apply_extras(job, c, extras, image)
+        except HTTPException as e:
+            job_log(job, f"Couldn't add the extras ({e.detail}); {c['name']} is installed without them. Try again from its store window.")
+            extras = None
     args = build_run_args(c, ports, env, s, folders, image)
     job_log(job, "Starting…")
     code, out, err = run(["docker", *args], timeout=180)
     if code:
         raise RuntimeError((err or out).strip()[-500:] or "docker run failed")
+    if extras and job.pop("extrasFresh", False):
+        finish_first_start(job, c, extras, image)
     # apps that print their first password in the log (and nowhere else): read it once and keep it
     login_kept = bool(kept)
     for name, pattern in (c.get("logSecrets") or {}).items():
@@ -1270,7 +1406,7 @@ def install_job(job, c, inputs, image, login=None):
     rec = {"id": app_id, "image": image, "args": args, "ports": ports, "webHost": web_host,
            "secrets": {k: v for k, v in gen.items()}, "inputs": shown_inputs, "installed": int(time.time()),
            "folders": [h for h, _ in folders], "dataMount": f"{s['dataDir']} → {c['data']}" if c.get("data") else None,
-           "loginKept": login_kept, "loginUser": login_user}
+           "loginKept": login_kept, "loginUser": login_user, "extras": extras}
     tmp = rec_file.with_suffix(".tmp")
     tmp.write_text(json.dumps(rec, indent=1))
     os.chmod(tmp, 0o600)
@@ -1377,7 +1513,7 @@ def api_store():
         out.append({k: c.get(k) for k in ("id", "name", "category", "description", "website", "icon", "web", "notes", "network", "dockerSocket", "inputs", "image")}
                    | {"installed": bool(rec), "url": store_url(rec) if rec else None, "ports": rec["ports"] if rec else c.get("ports", []),
                       "hasData": c["id"] in with_data, "logo": LOGOS.get(c["id"]),
-                      "logoLight": c.get("logoBg") == "light", "kind": "app",
+                      "logoLight": c.get("logoBg") == "light", "kind": "app", "extras": bool(extras_of(c)),
                       "version": split_image(rec["image"])[2] if rec else None, "defaultVersion": split_image(c["image"])[2],
                       "login": login_of(c, rec) if rec or (c.get("login") or {}).get("default") is not None
                       else ({"user": c["login"].get("user"), "later": True, "custom": bool(c["login"].get("custom")),
@@ -1494,7 +1630,7 @@ async def api_store_action(app_id: str, action: str, request: Request):
             raise HTTPException(404, "unknown action")
         return {"job": start_job(app_id, action, tool_job, TOOLS[app_id], action)["id"]}
     c = CATALOG.get(app_id)
-    if not c or action not in ("install", "update", "remove"):
+    if not c or action not in ("install", "update", "remove", "extras") or (action == "extras" and not extras_of(c)):
         raise HTTPException(404, "unknown app or action")
     if not docker_ok():
         raise HTTPException(400, "Docker isn't running. Install it with: sudo homelab install-docker")
@@ -1511,7 +1647,13 @@ async def api_store_action(app_id: str, action: str, request: Request):
         for i in c.get("inputs") or []:
             if i.get("required") and not inputs.get(i["env"]):
                 raise HTTPException(400, f"{i['label']}: required")
-        job = start_job(app_id, "install", install_job, c, inputs, image_for(c, body.get("version")), chosen_login(c, body))
+        job = start_job(app_id, "install", install_job, c, inputs, image_for(c, body.get("version")), chosen_login(c, body),
+                        chosen_extras(c, body.get("extras")))
+    elif action == "extras":
+        if not installed:
+            raise HTTPException(400, "not installed")
+        sel = chosen_extras(c, body.get("extras") or {})
+        job = start_job(app_id, "extras", extras_job, c, sel)
     elif action == "update":
         if not installed:
             raise HTTPException(400, "not installed")

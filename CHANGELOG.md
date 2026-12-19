@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Jellyfin themes & plugins in the App Store: 13 themes with previews, 2 icon packs and 26 plugins from
+  awesome-jellyfin as on/off switches, plus a one-click Recommended set. Plugins come from their own
+  repositories in the build for your Jellyfin version (checksum checked), with what they need; change
+  them later from the same window
+
 - Sign-in page for browsers with "Stay signed in for 30 days" (renewed while you use it), Sign out and
   Sign out everywhere; changing a password signs that login out of other browsers. The apps and scripts
   keep using HTTP Basic

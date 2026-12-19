@@ -3,6 +3,7 @@
  "apps": [
   {
    "id": "jellyfin",
+   "extras": "jellyfin",
    "name": "Jellyfin",
    "category": "Media",
    "description": "Free media server for your movies, shows and music.",

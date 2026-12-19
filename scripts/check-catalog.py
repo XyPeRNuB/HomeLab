@@ -20,9 +20,50 @@ ICONS = set(re.findall(r'<symbol id="i-([a-z0-9-]+)"', (ROOT / "server" / "stati
 RESERVED_PORTS = {8443}  # Home Lab itself
 FIELDS = {"id", "name", "category", "description", "website", "icon", "image", "web", "ports", "volumes", "data",
           "dataReadOnly", "lsio", "env", "secrets", "inputs", "user", "owner", "network", "dockerSocket", "pid",
-          "command", "notes", "scheme", "path", "samePort", "logo", "logoBg", "login", "files", "logSecrets", "hiddenSecrets"}
+          "command", "notes", "scheme", "path", "samePort", "logo", "logoBg", "login", "files", "logSecrets", "hiddenSecrets", "extras"}
 FILE_FILTERS = {"qbt_pbkdf2"}
 LOGOS = ROOT / "server" / "static" / "logos"
+
+
+GUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+CSS_LINE = re.compile(r"""@import url\((["']?)https://[^"'()\s]+\1\);""")
+
+
+def check_extras(app):
+    """server/extras/<name>.json: themes (CSS imports only), add-ons and plugins from known repositories."""
+    where, errors = f"{app['id']} extras", []
+    path = ROOT / "server" / "extras" / f"{app['extras']}.json"
+    if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,40}", app["extras"]) or not path.exists():
+        return [f"{where}: no file {path.name}"]
+    ext = json.loads(path.read_text())
+    repos = {r["id"] for r in ext["repositories"]}
+    errors += [f"{where}: repository {r['id']} isn't https" for r in ext["repositories"] if not r["url"].startswith("https://")]
+    plugins = {p["id"]: p for p in ext["plugins"]}
+    groups = {g["id"] for g in ext["groups"]}
+    for kind, items in (("theme", ext["themes"]), ("add-on", ext.get("addons") or []), ("plugin", ext["plugins"])):
+        ids = Counter(x["id"] for x in items)
+        errors += [f"{where}: duplicate {kind} {i}" for i, n in ids.items() if n > 1]
+        errors += [f"{where}: bad {kind} id {i}" for i in ids if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,40}", i)]
+    for p in ext["plugins"]:
+        if p["repo"] not in repos:
+            errors.append(f"{where}: {p['id']} uses unknown repository {p['repo']}")
+        if not GUID.fullmatch(p["guid"]):
+            errors.append(f"{where}: {p['id']} has a bad guid")
+        if not p.get("hidden") and p.get("group") not in groups:
+            errors.append(f"{where}: {p['id']} has unknown group {p.get('group')}")
+        errors += [f"{where}: {p['id']} needs unknown {r}" for r in p.get("requires") or [] if r not in plugins]
+    css = [(t["id"], v["css"]) for t in ext["themes"] for v in t["variants"]] + [(a["id"], a["css"]) for a in ext.get("addons") or []]
+    for i, text in css:
+        if any(line.strip() and not CSS_LINE.fullmatch(line.strip()) for line in text.splitlines()):
+            errors.append(f"{where}: {i} CSS must be @import url(https://…) lines only")
+    for t in ext["themes"]:
+        if not t["variants"] or not t["preview"].startswith("https://"):
+            errors.append(f"{where}: theme {t['id']} needs variants and an https preview")
+    rec = ext["recommended"]
+    if rec["theme"] and rec["theme"] not in {t["id"] for t in ext["themes"]}:
+        errors.append(f"{where}: recommended theme unknown")
+    errors += [f"{where}: recommended plugin {x} unknown or hidden" for x in rec["plugins"] if x not in plugins or plugins[x].get("hidden")]
+    return errors
 
 
 def structure(apps):
@@ -38,6 +79,8 @@ def structure(apps):
         unknown = set(a) - FIELDS
         if unknown:
             errors.append(f"{where}: unknown fields {sorted(unknown)}")
+        if a.get("extras"):
+            errors += check_extras(a)
         if not any((LOGOS / f"{where}.{ext}").exists() for ext in ("svg", "png")):
             errors.append(f"{where}: no logo in server/static/logos (run scripts/fetch-logos.py)")
         if a.get("logoBg") not in (None, "light"):

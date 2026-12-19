@@ -11,6 +11,7 @@ may run as root (sudo rule written by the installer), and it only does these:
                                          and its starting settings files (values as JSON on stdin);
                                          --login also writes the login into settings that already exist
   helper rmappdata APP_ID                delete a store app's folders
+  helper extras APP_ID VERSION           a store app's theme and plugins (choice as JSON on stdin; app stopped)
   helper user set NAME                   password hash on stdin
   helper user remove NAME
   helper setting KEY JSON_VALUE          whitelisted settings only
@@ -620,8 +621,348 @@ def cmd_tool(args):
     print(f"{t['name']} was removed.")
 
 
+# ------------------------------------------------------------ extras ----
+# Themes and plugins for a store app (only Jellyfin so far), from server/extras/<app>.json (root-owned, ships
+# with Home Lab). Plugins come from their own repositories, verified against the repository's checksum.
+ABI_RE = re.compile(r"^\d{1,3}(\.\d{1,4}){1,3}$")
+EXTRA_ID_RE = re.compile(r"^[a-z0-9][a-z0-9-]{0,40}$")
+GUID_RE = re.compile(r"^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+PLUGIN_MAX = 150 * 1024 * 1024
+THEME_START, THEME_END = "/* Home Lab theme: start (chosen in the App Store; your own CSS goes outside these lines) */", "/* Home Lab theme: end */"
+
+
+def abi_tuple(s):
+    parts = [int(x) for x in str(s).split(".")[:4]]
+    return tuple(parts + [0] * (4 - len(parts)))
+
+
+def safe_dir(base, rel_parts, uid, gid, create=True):
+    """base/rel/… without following links the app could have made inside its own folder."""
+    d = base
+    if d.is_symlink():
+        refuse("an app folder is a link; not writing through it")
+    for part in rel_parts:
+        d = d / part
+        if d.is_symlink():
+            refuse("an app folder is a link; not writing through it")
+        if not d.exists():
+            if not create:
+                return None
+            d.mkdir(mode=0o755)
+            os.chown(d, uid, gid)
+    return d
+
+
+def write_owned(path, text, uid, gid, mode=0o644):
+    if path.is_symlink():
+        refuse("an app file is a link; not writing through it")
+    tmp = path.with_name("." + path.name + ".homelab-new")
+    if tmp.exists() or tmp.is_symlink():
+        tmp.unlink()
+    fd = os.open(str(tmp), os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, mode)
+    with os.fdopen(fd, "w") as fh:
+        fh.write(text)
+    os.chown(str(tmp), uid, gid)
+    os.replace(str(tmp), str(path))
+
+
+def fetch(url, limit, ua):
+    if not url.startswith("https://"):
+        fail("only https downloads are allowed: " + url)
+    req = urllib.request.Request(url, headers={"User-Agent": ua})
+    with urllib.request.urlopen(req, timeout=120) as r:
+        data = r.read(limit + 1)
+    if len(data) > limit:
+        fail("download too big: " + url)
+    return data
+
+
+def xml_escape(s):
+    return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+
+def xml_unescape(s):
+    return s.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", '"').replace("&apos;", "'").replace("&amp;", "&")
+
+
+def set_theme_css(cfg_dir, css, uid, gid):
+    """Our theme lives between two marker lines inside branding.xml's CustomCss; anything else there is kept."""
+    path = cfg_dir / "branding.xml"
+    block = (THEME_START + "\n" + css + "\n" + THEME_END) if css else ""
+    if path.exists() and not path.is_symlink():
+        text = path.read_text(errors="replace")
+        m = re.search(r"<CustomCss>(.*?)</CustomCss>|<CustomCss\s*/>", text, re.S)
+        old = xml_unescape(m.group(1) or "") if m else ""
+        old = re.sub(re.escape(THEME_START) + r".*?" + re.escape(THEME_END) + r"\n?", "", old, flags=re.S).strip()
+        new_css = "\n".join(x for x in (block, old) if x)
+        node = "<CustomCss>" + xml_escape(new_css) + "</CustomCss>" if new_css else "<CustomCss />"
+        if m:
+            text = text[:m.start()] + node + text[m.end():]
+        else:
+            text = re.sub(r"</BrandingOptions>", "  " + node + "\n</BrandingOptions>", text, count=1)
+    else:
+        if not css:
+            return
+        text = ('<?xml version="1.0" encoding="utf-8"?>\n<BrandingOptions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
+                'xmlns:xsd="http://www.w3.org/2001/XMLSchema">\n  <CustomCss>' + xml_escape(block) + "</CustomCss>\n"
+                "</BrandingOptions>\n")
+    write_owned(path, text, uid, gid)
+
+
+def add_repositories(cfg_dir, repos, uid, gid):
+    """Plugin repositories in system.xml, so the plugins keep updating from Jellyfin's own catalog."""
+    path = cfg_dir / "system.xml"
+    if not path.exists():
+        print("#fresh")  # the app rewrites this list on its very first start; the caller adds it again after that
+    entries = "".join("    <RepositoryInfo>\n      <Name>%s</Name>\n      <Url>%s</Url>\n      <Enabled>true</Enabled>\n    </RepositoryInfo>\n"
+                      % (xml_escape(r["name"]), xml_escape(r["url"])) for r in repos)
+    if path.exists() and not path.is_symlink():
+        text = path.read_text(errors="replace")
+        have = set(xml_unescape(u).strip() for u in re.findall(r"<Url>(.*?)</Url>", text, re.S))
+        entries = "".join("    <RepositoryInfo>\n      <Name>%s</Name>\n      <Url>%s</Url>\n      <Enabled>true</Enabled>\n    </RepositoryInfo>\n"
+                          % (xml_escape(r["name"]), xml_escape(r["url"])) for r in repos if r["url"] not in have)
+        if not entries:
+            return
+        if re.search(r"<PluginRepositories\s*/>", text):
+            text = re.sub(r"<PluginRepositories\s*/>", "<PluginRepositories>\n" + entries + "  </PluginRepositories>", text, count=1)
+        elif "</PluginRepositories>" in text:
+            text = text.replace("</PluginRepositories>", entries + "  </PluginRepositories>", 1)
+        else:
+            text = text.replace("</ServerConfiguration>", "  <PluginRepositories>\n" + entries + "  </PluginRepositories>\n</ServerConfiguration>", 1)
+    else:  # first start: Jellyfin fills in everything else with its defaults
+        text = ('<?xml version="1.0" encoding="utf-8"?>\n<ServerConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
+                'xmlns:xsd="http://www.w3.org/2001/XMLSchema">\n  <PluginRepositories>\n' + entries + "  </PluginRepositories>\n</ServerConfiguration>\n")
+    write_owned(path, text, uid, gid)
+
+
+def installed_plugins(plugins_dir):
+    """{guid: [folder, …]} of plugins in the folder (by their meta.json)."""
+    found = {}
+    if plugins_dir is None or not plugins_dir.exists():
+        return found
+    for d in plugins_dir.iterdir():
+        if d.is_symlink() or not d.is_dir():
+            continue
+        meta = d / "meta.json"
+        try:
+            g = json.loads(meta.read_text()).get("guid", "") if meta.exists() and not meta.is_symlink() else ""
+        except (OSError, ValueError):
+            continue
+        if g:
+            found.setdefault(g.lower(), []).append(d)
+    return found
+
+
+def iso_timestamp(s):
+    """Jellyfin reads meta.json timestamps only in ISO 8601 (some repositories publish "2026-12-08 14:31:33")."""
+    import datetime
+    m = re.match(r"^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2}):(\d{2})", str(s or ""))
+    try:
+        d = datetime.datetime(*(int(x) for x in m.groups())) if m else datetime.datetime.utcnow()
+    except ValueError:
+        d = datetime.datetime.utcnow()
+    return d.strftime("%Y-%m-%dT%H:%M:%S.0000000Z")
+
+
+def fix_meta_timestamp(folder, uid, gid):
+    meta = folder / "meta.json"
+    try:
+        if meta.is_symlink() or not meta.exists():
+            return
+        m = json.loads(meta.read_text())
+        if re.match(r"^\d{4}-\d{2}-\d{2}T", str(m.get("timestamp", ""))):
+            return
+        m["timestamp"] = iso_timestamp(m.get("timestamp"))
+        write_owned(meta, json.dumps(m, indent=2), uid, gid)
+    except (OSError, ValueError):
+        pass
+
+
+def unpack_plugin(data, dest, uid, gid):
+    import io
+    import stat
+    import zipfile
+    with zipfile.ZipFile(io.BytesIO(data)) as z:
+        total = 0
+        for info in z.infolist():
+            name = info.filename
+            parts = [p for p in name.replace("\\", "/").split("/") if p not in ("", ".")]
+            if name.startswith(("/", "\\")) or ".." in parts or ":" in name:
+                fail("the plugin's zip has an unsafe path: " + name)
+            if stat.S_ISLNK(info.external_attr >> 16):
+                fail("the plugin's zip has a link in it")
+            total += info.file_size
+            if total > 4 * PLUGIN_MAX:
+                fail("the plugin's zip unpacks too big")
+            if not parts:
+                continue
+            target = dest.joinpath(*parts)
+            if info.is_dir():
+                target.mkdir(parents=True, exist_ok=True)
+                continue
+            target.parent.mkdir(parents=True, exist_ok=True)
+            with z.open(info) as src, open(str(target), "wb") as out:
+                shutil.copyfileobj(src, out)
+    for root, dirs, files in os.walk(str(dest)):
+        for n in dirs + files:
+            os.lchown(os.path.join(root, n), uid, gid)
+            os.chmod(os.path.join(root, n), 0o755 if n in dirs else 0o644)
+    os.chown(str(dest), uid, gid)
+
+
+def cmd_extras(args):
+    """helper extras APP_ID ABI  (choice as JSON on stdin: {"theme", "variant", "addons", "plugins"})
+    Writes the theme into branding.xml and puts the plugins in place. The app must be stopped."""
+    if len(args) != 2 or not ABI_RE.match(args[1]):
+        refuse("usage: extras APP_ID JELLYFIN_VERSION")
+    spec = app_spec(args[0])
+    name = spec.get("extras")
+    if not name or not EXTRA_ID_RE.match(name):
+        refuse("this app has no extras")
+    ext = json.loads((APP_DIR / "extras" / (name + ".json")).read_text())
+    server_abi = abi_tuple(args[1])
+    try:
+        want = json.loads(sys.stdin.read() or "{}")
+    except ValueError:
+        refuse("bad choice")
+    if not isinstance(want, dict):
+        refuse("bad choice")
+    plugins = {p["id"]: p for p in ext["plugins"]}
+    repos = {r["id"]: r for r in ext["repositories"]}
+    chosen = [str(x) for x in want.get("plugins") or []]
+    if any(x not in plugins for x in chosen):
+        refuse("unknown plugin")
+    # what they need comes along
+    todo, i = list(dict.fromkeys(chosen)), 0
+    while i < len(todo):
+        for dep in plugins[todo[i]].get("requires") or []:
+            if dep not in todo:
+                todo.append(dep)
+        i += 1
+    css = ""
+    theme_id = want.get("theme") or ""
+    if theme_id:
+        theme = next((t for t in ext["themes"] if t["id"] == theme_id), None)
+        if not theme:
+            refuse("unknown theme")
+        variant = next((v for v in theme["variants"] if v["id"] == (want.get("variant") or theme["variants"][0]["id"])), None)
+        if not variant:
+            refuse("unknown theme variant")
+        css = variant["css"]
+    addons = [str(x) for x in want.get("addons") or []]
+    by_addon = {a["id"]: a for a in ext.get("addons") or []}
+    if any(x not in by_addon for x in addons):
+        refuse("unknown add-on")
+    css = "\n".join(x for x in [css] + [by_addon[a]["css"] for a in addons] if x)
+
+    data_dir, puid, pgid = store_settings(load())
+    if spec.get("owner"):
+        uid, gid = (int(x) for x in spec["owner"].split(":"))
+    else:
+        uid, gid = puid, pgid
+    base = APPS_DATA / spec["id"]
+    if not base.is_dir() or base.is_symlink():
+        refuse("the app's folders don't exist yet")
+    cfg_dir = safe_dir(base, ["config"], uid, gid)
+    plugins_dir = safe_dir(base, ["config", "data", "plugins"], uid, gid)
+    state_file = base / "extras.json"  # root-owned record of what Home Lab put there, so it only removes that
+    try:
+        state = json.loads(state_file.read_text()) if state_file.exists() and not state_file.is_symlink() else {}
+    except ValueError:
+        state = {}
+    ours = dict(state.get("plugins") or {})  # id -> guid
+    have = installed_plugins(plugins_dir)
+
+    # remove the ones Home Lab added that aren't wanted any more
+    for pid, guid in sorted(ours.items()):
+        if pid in todo or not GUID_RE.match(guid):
+            continue
+        for d in have.get(guid.lower(), []):
+            shutil.rmtree(str(d))
+        del ours[pid]
+        print("#removed\t" + (plugins[pid]["name"] if pid in plugins else pid))
+
+    manifests = {}
+    used_repos = [repos["official"]] if "official" in repos else []  # keep Jellyfin's own catalog listed first
+    ua = "Jellyfin-Server/%d.%d.%d" % server_abi[:3]  # some repositories only answer Jellyfin itself
+    for pid in todo:
+        p = plugins[pid]
+        repo = repos[p["repo"]]
+        if repo not in used_repos:
+            used_repos.append(repo)
+        if repo["url"] not in manifests:
+            try:
+                manifests[repo["url"]] = json.loads(fetch(repo["url"], 20 * 1024 * 1024, ua).decode("utf-8-sig"))
+            except Exception as e:
+                print("#failed\t%s\tcouldn't read its repository (%s)" % (p["name"], e))
+                manifests[repo["url"]] = None
+        man = manifests[repo["url"]]
+        if man is None:
+            continue
+        entry = next((m for m in man if str(m.get("guid", "")).lower() == p["guid"].lower()), None)
+        if not entry:
+            print("#failed\t%s\tits repository doesn't list it any more" % p["name"])
+            continue
+        builds = [v for v in entry.get("versions") or [] if ABI_RE.match(str(v.get("targetAbi", ""))) and ABI_RE.match(str(v.get("version", "")))
+                  and abi_tuple(v["targetAbi"]) <= server_abi]
+        if not builds:
+            print("#skipped\t%s\tno build for Jellyfin %s" % (p["name"], args[1]))
+            continue
+        best = max(builds, key=lambda v: abi_tuple(v["version"]))
+        folder = "%s_%s" % (re.sub(r"[^A-Za-z0-9 ._-]", "", entry.get("name") or p["name"]).strip() or pid, best["version"])
+        current = have.get(p["guid"].lower(), [])
+        if any(d.name == folder for d in current):
+            if pid in chosen or pid in ours:
+                ours.setdefault(pid, p["guid"].lower())
+                fix_meta_timestamp(plugins_dir / folder, uid, gid)
+            print("#kept\t%s %s" % (p["name"], best["version"]))
+            continue
+        try:
+            data = fetch(best["sourceUrl"], PLUGIN_MAX, ua)
+        except Exception as e:
+            print("#failed\t%s\tdownload failed (%s)" % (p["name"], e))
+            continue
+        checksum = str(best.get("checksum") or "").lower()
+        if not checksum or hashlib.md5(data).hexdigest() != checksum:
+            print("#failed\t%s\tthe download doesn't match its repository's checksum" % p["name"])
+            continue
+        tmp = base / (".plugin-" + pid)
+        if tmp.exists() or tmp.is_symlink():
+            shutil.rmtree(str(tmp)) if tmp.is_dir() and not tmp.is_symlink() else tmp.unlink()
+        tmp.mkdir(mode=0o755)
+        try:
+            unpack_plugin(data, tmp, uid, gid)
+        except Exception:
+            shutil.rmtree(str(tmp))
+            raise
+        meta = {"category": entry.get("category", ""), "changelog": best.get("changelog", ""), "description": entry.get("description", ""),
+                "guid": entry["guid"], "name": entry.get("name", p["name"]), "overview": entry.get("overview", ""),
+                "owner": entry.get("owner", ""), "targetAbi": best["targetAbi"], "timestamp": iso_timestamp(best.get("timestamp")),
+                "version": best["version"], "status": "Active", "autoUpdate": True,
+                "imagePath": "", "assemblies": []}
+        meta_path = tmp / "meta.json"
+        if meta_path.is_symlink():
+            meta_path.unlink()
+        meta_path.write_text(json.dumps(meta, indent=2))
+        os.chown(str(meta_path), uid, gid)
+        for d in current:  # the older version of the same plugin
+            shutil.rmtree(str(d))
+        os.rename(str(tmp), str(plugins_dir / folder))
+        ours[pid] = p["guid"].lower()
+        print("#installed\t%s %s" % (p["name"], best["version"]))
+
+    set_theme_css(cfg_dir, css, uid, gid)
+    if used_repos:
+        add_repositories(cfg_dir, used_repos, uid, gid)
+    state = {"plugins": ours, "theme": theme_id, "variant": want.get("variant") or "", "addons": addons}
+    tmpf = state_file.with_name(".extras.json.tmp")
+    tmpf.write_text(json.dumps(state, indent=1))
+    os.replace(str(tmpf), str(state_file))
+    print("#theme\t" + (theme_id or "default"))
+
+
 COMMANDS = {"service": cmd_service, "task": cmd_task, "power": cmd_power, "appdirs": cmd_appdirs, "rmappdata": cmd_rmappdata,
-            "user": cmd_user, "setting": cmd_setting, "pin": cmd_pin, "tool": cmd_tool}
+            "user": cmd_user, "setting": cmd_setting, "pin": cmd_pin, "tool": cmd_tool, "extras": cmd_extras}
 
 if __name__ == "__main__":
     if os.geteuid() != 0:

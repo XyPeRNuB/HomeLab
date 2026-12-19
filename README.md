@@ -149,6 +149,18 @@ the checksum checked, because distro versions are too old to work. Home Lab only
 installed, and never when that would take other packages with it. A few aren't packaged for every
 distro (HandBrake CLI is Debian/Ubuntu/Arch only); the store says so.
 
+**Jellyfin themes & plugins.** Jellyfin's store window has a *Themes & plugins* panel: 13 themes
+with previews (Nebula, ElegantFin, Abyss, Scyfin, Ultrachromic, Catppuccin, Netflin, …), two icon packs
+and 26 plugins as on/off switches (Jellyfin Enhanced, Intro Skipper, Featured carousel, Home Screen
+Sections, AniList, Ani-Sync, SmartLists, Playback Reporting, …), picked from
+[awesome-jellyfin](https://github.com/awesome-jellyfin/awesome-jellyfin) and checked on Jellyfin 12.
+*Recommended* turns on a good set in one click. Home Lab downloads each plugin from its own repository
+in the build that matches your Jellyfin version, checks it against the repository's checksum, brings
+along the plugins it needs (such as File Transformation) and adds the repositories to Jellyfin so they
+keep updating. Change your mind later from the same window: Jellyfin restarts once, and only plugins
+Home Lab added are ever removed. Theme previews load from the theme authors' GitHub pages when you open
+Jellyfin's window (the rest of the dashboard loads nothing from the internet). The list lives in [`server/extras/jellyfin.json`](server/extras/jellyfin.json).
+
 Apps run in Docker, so they work the same on every distro. Each gets its own settings folder
 in `/var/lib/homelab/apps/<app>`; media, download and file apps also see your **shared data
 folder** (chosen at setup, e.g. `/srv/media`) at `/data`, so Sonarr, qBittorrent and Jellyfin

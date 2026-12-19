@@ -112,3 +112,27 @@ for every distro family that has it (leave a family out if it isn't packaged the
 python3 scripts/check-catalog.py
 TOOLS=all tests/install/test-distros.sh   # installs, runs and removes every tool on 10 distros
 ```
+
+## Themes and plugins for an app (Jellyfin)
+
+An app can offer extras with `"extras": "<name>"` in its catalog entry, which points to
+`server/extras/<name>.json`. Only Jellyfin has one so far:
+
+- `repositories`: plugin repositories (`id`, `name`, https `url`). `official` is always kept first in
+  Jellyfin's list.
+- `themes`: `id`, `name`, `author`, `website`, `description`, `preview` (https image) and `variants`
+  (`id`, `name`, `css`). The CSS may only be `@import url(https://…);` lines; it goes between two marker
+  lines in Jellyfin's Custom CSS, so CSS a person wrote there themselves is kept.
+- `addons`: like a theme with one `css`, switched on next to any theme (icon packs).
+- `plugins`: `id`, `name`, `group`, `repo`, `guid` (as in the repository's manifest), `description`,
+  `website`, optional `requires` (other plugin ids, added automatically) and `hidden` for helpers that
+  are only added as a requirement. `note` shows a hint when the plugin is on.
+- `recommended`: what the *Recommended* button picks; new installs start with it.
+- `readyLog`: a line the app logs once it's started. Jellyfin rewrites its repository list on its first
+  start, so Home Lab waits for this line and adds the repositories again.
+
+The root helper (`helper extras APP VERSION`) does the work while the app is stopped: for each plugin
+it takes the newest build whose `targetAbi` isn't newer than the app's version, checks the zip against
+the repository's MD5 checksum, unpacks it safely into `config/data/plugins/<Name>_<version>`, and writes
+`meta.json`. It records what it added in `/var/lib/homelab/apps/<app>/extras.json` and only ever
+removes those. `scripts/check-catalog.py` checks the file.

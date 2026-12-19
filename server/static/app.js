@@ -945,7 +945,7 @@ function renderStore() {
     (!q || `${a.name} ${a.description} ${a.category} ${a.id}`.toLowerCase().includes(q)))
   setSub('#store-grid', list.map((a) => {
     const job = jobs.find((j) => j.app === a.id && j.state === 'running')
-    const st = job ? `<span class="badge warn busy"><i></i>${job.action === 'install' ? 'Installing' : job.action === 'update' ? 'Updating' : 'Removing'}</span>`
+    const st = job ? `<span class="badge warn busy"><i></i>${job.action === 'extras' ? 'Applying' : JOB_VERB[job.action] || 'Working'}</span>`
       : a.installed ? badge('good', 'Installed') : a.kind === 'tool' && !a.available ? '<span class="badge plain">Not available</span>' : a.hasData ? '<span class="badge plain">Settings kept</span>' : ''
     return `<button class="card scard" data-store-open="${esc(a.id)}">
       <span class="scard-top">${avatar(appIcon(a.id, a.icon), hueOf(a.id), a.logo, a.logoLight)}<span class="scard-t"><b>${esc(a.name)}</b><small>${esc(a.category)}</small></span>${st}</span>
@@ -1027,6 +1027,97 @@ document.addEventListener('change', (e) => {
   renderStoreDialog()
 })
 
+// ---- themes and plugins offered with an app (Jellyfin): toggle bars in its store window ----
+const JOB_VERB = { install: 'Installing', update: 'Updating', remove: 'Removing', extras: 'Applying themes and plugins' }
+const storeExtras = {}, extrasPick = {}
+const pickOf = (sel) => ({ theme: sel?.theme || '', variant: sel?.variant || '', addons: new Set(sel?.addons || []), plugins: new Set(sel?.plugins || []) })
+async function loadExtras(id) {
+  if (!storeExtras[id]) {
+    try { storeExtras[id] = await getJSON(`/api/store/${encodeURIComponent(id)}/extras`) } catch (e) { storeExtras[id] = { error: e.message }; return }
+  }
+  const x = storeExtras[id], a = storeData.apps.find((y) => y.id === id)
+  if (x.error) return
+  // a new install starts with the recommended set; an installed app with what it has
+  extrasPick[id] = pickOf(a?.installed ? x.current : x.recommended)
+  if (storeOpen === id && $('#store-dlg').open) renderStoreDialog()
+}
+function extrasBody(id) {
+  const p = extrasPick[id]
+  return { theme: p.theme, variant: p.variant, addons: [...p.addons].sort(), plugins: [...p.plugins].sort() }
+}
+function extrasChanged(id) {
+  const x = storeExtras[id]
+  if (!x || x.error || !extrasPick[id]) return false
+  const c = x.current || {}, b = extrasBody(id)
+  const theme = x.themes.find((t) => t.id === b.theme)
+  const v = (sel) => sel.theme ? (sel.variant || theme?.variants[0].id) : ''
+  return b.theme !== (c.theme || '') || v(b) !== v(c) || b.addons.join() !== [...(c.addons || [])].sort().join() || b.plugins.join() !== [...(c.plugins || [])].sort().join()
+}
+function extrasPanel(a, busy) {
+  const x = storeExtras[a.id], p = extrasPick[a.id]
+  if (!x || !p) return `<section class="ext"><div class="ext-h"><div><h4>${icon('layers', 'sm')}Themes &amp; plugins</h4><small class="muted">Loading…</small></div></div></section>`
+  if (x.error) return `<section class="ext"><div class="msg warn">${icon('alert')}<span>Couldn’t load the themes and plugins: ${esc(x.error)}</span></div></section>`
+  const dis = busy ? 'disabled' : ''
+  const theme = x.themes.find((t) => t.id === p.theme)
+  const variant = theme && (theme.variants.find((v) => v.id === p.variant) || theme.variants[0])
+  const card = (id, name, by, img, on) => `<button type="button" class="tcard${on ? ' on' : ''}" data-ext-theme="${esc(id)}" role="radio" aria-checked="${on}" ${dis}>
+      <span class="tshot">${img ? `<img src="${esc(img)}" alt="" loading="lazy" referrerpolicy="no-referrer" decoding="async">` : '<i class="tdefault"></i>'}${on ? `<span class="tcheck">${icon('check', 'sm')}</span>` : ''}</span>
+      <span class="tname">${esc(name)}</span><span class="tby">${esc(by)}</span></button>`
+  const cards = [card('', 'Jellyfin default', 'no theme', '', !p.theme), ...x.themes.map((t) => card(t.id, t.name, `by ${t.author}`, t.preview, p.theme === t.id))]
+  const bar = (kind, item, on, extra = '') => `<label class="xbar${on ? ' on' : ''}">
+      <span class="xb-t"><b>${esc(item.name)}</b><small>${esc(item.description)}</small>${extra}</span>
+      <a class="xb-link" href="${esc(item.website)}" target="_blank" rel="noopener" aria-label="${esc(item.name)} on GitHub" data-tip="Project page">${icon('external', 'sm')}</a>
+      <span class="switch"><input type="checkbox" data-ext-${kind}="${esc(item.id)}" ${on ? 'checked' : ''} ${dis}><span class="tr"></span></span></label>`
+  const groups = x.groups.map((g) => {
+    const items = x.plugins.filter((pl) => pl.group === g.id)
+    if (!items.length) return ''
+    const n = items.filter((pl) => p.plugins.has(pl.id)).length
+    return `<div class="ext-sec"><div class="ext-lbl">${esc(g.name)}${n ? `<span class="ext-n">${n} on</span>` : ''}</div><div class="xbars">${items.map((pl) => {
+      const notes = [pl.needs?.length ? `<em>Brings ${esc(pl.needs.join(' + '))} along</em>` : '', pl.note && p.plugins.has(pl.id) ? `<em class="warn">${esc(pl.note)}</em>` : ''].filter(Boolean).join('')
+      return bar('plugin', pl, p.plugins.has(pl.id), notes)
+    }).join('')}</div></div>`
+  }).join('')
+  const count = p.plugins.size
+  const isRec = !extrasDiffers(p, x.recommended)
+  const summary = `${theme ? `<b>${esc(theme.name)}${variant && theme.variants.length > 1 ? ` · ${esc(variant.name)}` : ''}</b>` : '<b>Default look</b>'}${p.addons.size ? ` + ${p.addons.size} icon pack${p.addons.size > 1 ? 's' : ''}` : ''} · <b>${count}</b> plugin${count === 1 ? '' : 's'}`
+  return `<section class="ext">
+    <div class="ext-h"><div><h4>${icon('layers', 'sm')}Themes &amp; plugins</h4><small class="muted">Hand-picked from awesome-jellyfin and checked on Jellyfin 12. Switch on what you like; Home Lab sets it all up.</small></div>
+      <div class="ext-quick"><button type="button" class="btn sm${isRec ? ' primary' : ''}" data-ext-preset="recommended" ${dis}>${icon('star', 'sm')}Recommended</button><button type="button" class="btn ghost sm" data-ext-preset="none" ${dis}>Clear</button></div></div>
+    <div class="ext-sec"><div class="ext-lbl">Theme</div>
+      <div class="tcards" role="radiogroup" aria-label="Theme">${cards.join('')}</div>
+      ${theme ? `<p class="ext-desc">${esc(theme.description)} <a href="${esc(theme.website)}" target="_blank" rel="noopener">More screenshots</a></p>` : '<p class="ext-desc">Jellyfin’s own look, unchanged.</p>'}
+      ${theme && theme.variants.length > 1 ? `<div class="ext-chips" role="radiogroup" aria-label="Style">${theme.variants.map((v) => `<button type="button" class="xchip${v.id === variant.id ? ' on' : ''}" data-ext-variant="${esc(v.id)}" role="radio" aria-checked="${v.id === variant.id}" ${dis}>${esc(v.name)}</button>`).join('')}</div>` : ''}
+    </div>
+    ${x.addons.length ? `<div class="ext-sec"><div class="ext-lbl">Icons</div><div class="xbars">${x.addons.map((ad) => bar('addon', ad, p.addons.has(ad.id))).join('')}</div></div>` : ''}
+    ${groups}
+    <div class="ext-sum">${icon('info', 'sm')}<span>${summary}. Plugins download from their makers’ own repositories${a.installed ? '' : ' while it installs'}, and keep updating inside Jellyfin.</span></div>
+  </section>`
+}
+function extrasDiffers(p, sel) {
+  const q = pickOf(sel)
+  return p.theme !== q.theme || (p.theme && (p.variant || '') !== (q.variant || '')) || [...p.addons].sort().join() !== [...q.addons].sort().join() || [...p.plugins].sort().join() !== [...q.plugins].sort().join()
+}
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-ext-theme], [data-ext-variant], [data-ext-preset]')
+  if (!t || !storeOpen || !extrasPick[storeOpen]) return
+  const p = extrasPick[storeOpen], x = storeExtras[storeOpen]
+  if (t.dataset.extTheme !== undefined) {
+    p.theme = t.dataset.extTheme
+    const th = x.themes.find((y) => y.id === p.theme)
+    p.variant = th ? th.variants[0].id : ''
+  } else if (t.dataset.extVariant) p.variant = t.dataset.extVariant
+  else extrasPick[storeOpen] = pickOf(t.dataset.extPreset === 'recommended' ? x.recommended : null)
+  renderStoreDialog()
+})
+document.addEventListener('change', (e) => {
+  const el = e.target
+  if (!storeOpen || !extrasPick[storeOpen] || !(el.dataset.extPlugin || el.dataset.extAddon)) return
+  const set = el.dataset.extPlugin ? extrasPick[storeOpen].plugins : extrasPick[storeOpen].addons
+  const id = el.dataset.extPlugin || el.dataset.extAddon
+  if (el.checked) set.add(id); else set.delete(id)
+  renderStoreDialog()
+})
+
 let storeOpen = null
 function openStoreApp(id) {
   storeOpen = id
@@ -1034,6 +1125,7 @@ function openStoreApp(id) {
   const a = storeData.apps.find((x) => x.id === id)
   delete storeVersionPick[id]
   if (a && a.kind !== 'tool') loadVersions(id)
+  if (a && a.extras) loadExtras(id)
   renderStoreDialog()
   if (!$('#store-dlg').open) $('#store-dlg').showModal()
 }
@@ -1067,9 +1159,10 @@ function renderStoreDialog() {
   }
   if (job) {
     const st = job.state === 'running' ? '<span class="spin" aria-hidden="true"></span>' : job.state === 'done' ? icon('check') : icon('alert')
-    parts.push(`<div class="job ${job.state}"><div class="job-h">${st}<b>${job.state === 'running' ? `${job.action === 'install' ? 'Installing' : job.action === 'update' ? 'Updating' : 'Removing'}…` : job.state === 'done' ? 'Done' : 'Failed'}</b></div><pre class="job-log">${esc(job.log.join('\n'))}</pre></div>`)
+    parts.push(`<div class="job ${job.state}"><div class="job-h">${st}<b>${job.state === 'running' ? `${JOB_VERB[job.action] || 'Working'}…` : job.state === 'done' ? 'Done' : 'Failed'}</b></div><pre class="job-log">${esc(job.log.join('\n'))}</pre></div>`)
   }
   setSub('#sd-body', parts.join(''))
+  setSub('#sd-ext', a.extras ? extrasPanel(a, busyJob) : '')
   fillLoginFields(a.id)
   const pre = $('#sd-body .job-log'); if (pre) pre.scrollTop = pre.scrollHeight
   const btns = []
@@ -1079,6 +1172,7 @@ function renderStoreDialog() {
     btns.push(`<a class="btn" href="#app-${esc(a.id)}" data-close-store>${icon('chart', 'sm')}App page</a>`)
     const cur = a.version === a.defaultVersion ? '' : a.version
     const switching = (storeVersionPick[a.id] ?? cur) !== cur
+    if (a.extras && extrasChanged(a.id)) btns.push(`<button class="btn primary" data-store="extras" ${busyNow ? 'disabled' : ''}>${icon('zap', 'sm')}Apply themes &amp; plugins</button>`)
     btns.push(`<button class="btn${switching ? ' primary' : ''}" data-store="update" ${busyNow ? 'disabled' : ''}>${icon('restart', 'sm')}${switching ? 'Switch version' : 'Update'}</button>`)
     btns.push(`<button class="btn danger" data-store="remove" ${busyNow ? 'disabled' : ''}>${icon('trash', 'sm')}Remove</button>`)
   } else {
@@ -1103,9 +1197,10 @@ function renderToolDialog(a, job, parts, facts) {
   if (a.notes) parts.push(`<div class="msg info">${icon('info')}<span>${esc(a.notes)}</span></div>`)
   if (job) {
     const st = job.state === 'running' ? '<span class="spin" aria-hidden="true"></span>' : job.state === 'done' ? icon('check') : icon('alert')
-    parts.push(`<div class="job ${job.state}"><div class="job-h">${st}<b>${job.state === 'running' ? `${job.action === 'install' ? 'Installing' : job.action === 'update' ? 'Updating' : 'Removing'}…` : job.state === 'done' ? 'Done' : 'Failed'}</b></div><pre class="job-log">${esc(job.log.join('\n'))}</pre></div>`)
+    parts.push(`<div class="job ${job.state}"><div class="job-h">${st}<b>${job.state === 'running' ? `${JOB_VERB[job.action] || 'Working'}…` : job.state === 'done' ? 'Done' : 'Failed'}</b></div><pre class="job-log">${esc(job.log.join('\n'))}</pre></div>`)
   }
   setSub('#sd-body', parts.join(''))
+  setSub('#sd-ext', '')
   const pre = $('#sd-body .job-log'); if (pre) pre.scrollTop = pre.scrollHeight
   const busyNow = job && job.state === 'running'
   const btns = []
@@ -1144,6 +1239,12 @@ async function storeAction(action) {
       body.version = pick || a.defaultVersion
     }
   }
+  if (action === 'install' && a.extras && extrasPick[a.id]) body.extras = extrasBody(a.id)
+  if (action === 'extras') {
+    const ok = await confirmBox({ title: `Apply to ${a.name}?`, text: `${a.name} stops for about half a minute while the theme and plugins are put in place, then starts again. Anyone watching gets interrupted. Plugins you turned off are removed; ones you added yourself in ${a.name} are left alone.`, button: 'Apply', ic: 'zap' })
+    if (!ok) return
+    body.extras = extrasBody(a.id)
+  }
   if (action === 'remove' && a.kind === 'tool') {
     const ok = await confirmBox({ title: `Remove ${a.name}?`, text: `The ${a.name} program is removed from the server. Files you made with it aren’t touched, and you can install it again any time.`, button: 'Remove', ic: 'trash' })
     if (!ok) return
@@ -1156,6 +1257,7 @@ async function storeAction(action) {
     jobSeen.set(r.job, 'shown')
     delete storeVersionPick[a.id]
     if (action === 'install') delete storeLogin[a.id]
+    if (action === 'extras' && storeExtras[a.id]) storeExtras[a.id].current = body.extras
     await loadJobs()
     renderStoreDialog(); renderStore()
   } catch (e) { toast(e.message, true) }
@@ -1171,7 +1273,7 @@ async function loadJobs() {
     if (prev === 'running' && j.state !== 'running') {
       const a = storeData?.apps.find((x) => x.id === j.app)
       const name = a ? a.name : j.app
-      toast(j.state === 'done' ? `${name}: ${j.action === 'install' ? 'installed' : j.action === 'update' ? 'update finished' : 'removed'}` : `${name}: ${j.action} failed`, j.state !== 'done')
+      toast(j.state === 'done' ? `${name}: ${{ install: 'installed', update: 'update finished', extras: 'themes and plugins applied' }[j.action] || 'removed'}` : `${name}: ${j.action === 'extras' ? 'themes and plugins' : j.action} failed`, j.state !== 'done')
       safe(loadStore); safe(loadApps)
     }
     jobSeen.set(`${j.id}:state`, j.state)

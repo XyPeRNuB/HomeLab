@@ -1,0 +1,687 @@
+{
+ "app": "jellyfin",
+ "about": "Themes and plugins picked from awesome-jellyfin (github.com/awesome-jellyfin/awesome-jellyfin). Nothing here is bundled: themes load from their authors, plugins download from their own repositories at install time.",
+ "readyLog": "Main: Startup complete",
+ "groups": [
+  {
+   "id": "look",
+   "name": "Look & home screen"
+  },
+  {
+   "id": "playback",
+   "name": "Playback"
+  },
+  {
+   "id": "anime",
+   "name": "Anime"
+  },
+  {
+   "id": "library",
+   "name": "Library & metadata"
+  },
+  {
+   "id": "people",
+   "name": "People & stats"
+  }
+ ],
+ "recommended": {
+  "theme": "nebula",
+  "variant": "default",
+  "addons": [],
+  "plugins": [
+   "jellyfin-enhanced",
+   "featured",
+   "media-preview",
+   "intro-skipper",
+   "inplayer-episodes",
+   "tmdb-boxsets",
+   "playback-reporting"
+  ]
+ },
+ "repositories": [
+  {
+   "id": "official",
+   "name": "Jellyfin Stable",
+   "url": "https://repo.jellyfin.org/files/plugin/manifest.json"
+  },
+  {
+   "id": "paradox",
+   "name": "IAmParadox27",
+   "url": "https://www.iamparadox.dev/jellyfin/plugins/manifest.json"
+  },
+  {
+   "id": "n00b",
+   "name": "n00bcodr",
+   "url": "https://raw.githubusercontent.com/n00bcodr/jellyfin-plugins/main/manifest.json"
+  },
+  {
+   "id": "spkes",
+   "name": "spkes",
+   "url": "https://jellyfin.spkes.dev"
+  },
+  {
+   "id": "intro",
+   "name": "Intro Skipper",
+   "url": "https://intro-skipper.org/manifest.json"
+  },
+  {
+   "id": "inplayer",
+   "name": "InPlayerEpisodePreview",
+   "url": "https://raw.githubusercontent.com/Namo2/InPlayerEpisodePreview/master/manifest.json"
+  },
+  {
+   "id": "camp",
+   "name": "Campground",
+   "url": "https://ahouseofbards.github.io/Campground-Jellyfin/manifest.json"
+  },
+  {
+   "id": "logo",
+   "name": "Custom Logo",
+   "url": "https://raw.githubusercontent.com/WimWamWom/jellyfin-plugin-custom-logo/main/manifest.json"
+  },
+  {
+   "id": "anisync",
+   "name": "Ani-Sync",
+   "url": "https://raw.githubusercontent.com/vosmiic/jellyfin-ani-sync/master/manifest.json"
+  },
+  {
+   "id": "jyourstone",
+   "name": "jyourstone",
+   "url": "https://raw.githubusercontent.com/jyourstone/jellyfin-plugin-manifest/master/manifest.json"
+  },
+  {
+   "id": "jon4hz",
+   "name": "Jellysleep",
+   "url": "https://raw.githubusercontent.com/jon4hz/jellyfin-plugin-jellysleep/main/manifest.json"
+  }
+ ],
+ "themes": [
+  {
+   "id": "nebula",
+   "name": "Nebula",
+   "author": "nemesbak",
+   "website": "https://github.com/nemesbak/jellyfin-nebula",
+   "description": "Dark, rounded cards and glass menus with a violet-to-cyan accent.",
+   "preview": "https://raw.githubusercontent.com/nemesbak/jellyfin-nebula/main/screenshots/inicio.jpg",
+   "variants": [
+    {
+     "id": "default",
+     "name": "Nebula",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/nemesbak/jellyfin-nebula@main/nebula.css\");"
+    }
+   ]
+  },
+  {
+   "id": "elegantfin",
+   "name": "ElegantFin",
+   "author": "lscambo13",
+   "website": "https://github.com/lscambo13/ElegantFin",
+   "description": "Clean and calm, inspired by Jellyseerr. Built for the Jellyfin 12 layout.",
+   "preview": "https://github.com/lscambo13/ElegantFin/blob/main/Previews/previews-v25.08.02/optimized/desktop/4.%20Movie%20Page.webp?raw=true",
+   "variants": [
+    {
+     "id": "default",
+     "name": "ElegantFin",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/lscambo13/ElegantFin@main/Theme/ElegantFin-jellyfin-theme-build-latest-minified.css\");\n@import url(\"https://cdn.jsdelivr.net/gh/mihaif7/elegantfin-jf12@main/Theme/ElegantFin-jf12-modern-latest.css\");"
+    }
+   ]
+  },
+  {
+   "id": "abyss",
+   "name": "Abyss",
+   "author": "AumGupta",
+   "website": "https://github.com/AumGupta/abyss-jellyfin",
+   "description": "Minimal dark theme with frosted glass and smooth motion.",
+   "preview": "https://github.com/AumGupta/abyss-jellyfin/blob/main/docs/assets/images/abyss_1.png?raw=true",
+   "variants": [
+    {
+     "id": "default",
+     "name": "Abyss",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/AumGupta/abyss-jellyfin@main/abyss.css\");"
+    },
+    {
+     "id": "lite",
+     "name": "Abyss Lite",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/AumGupta/abyss-jellyfin@main/abyss.css\");\n@import url(\"https://cdn.jsdelivr.net/gh/AumGupta/abyss-jellyfin@main/styles/abyss-lite.css\");"
+    }
+   ]
+  },
+  {
+   "id": "scyfin",
+   "name": "Scyfin",
+   "author": "loof2736",
+   "website": "https://github.com/loof2736/scyfin",
+   "description": "Polished dark theme with backdrops behind every page.",
+   "preview": "https://github.com/loof2736/scyfin/raw/main/images/homepage.png",
+   "variants": [
+    {
+     "id": "default",
+     "name": "Scyfin",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/loof2736/scyfin@latest/CSS/scyfin-theme.css\");"
+    }
+   ]
+  },
+  {
+   "id": "ultrachromic",
+   "name": "Ultrachromic",
+   "author": "CTalvio",
+   "website": "https://github.com/CTalvio/Ultrachromic",
+   "description": "Bold, colorful glass panels with a choice of color presets.",
+   "preview": "https://user-images.githubusercontent.com/4365015/127774204-03957527-7178-4ea2-8674-d83fe6a97d1c.png",
+   "variants": [
+    {
+     "id": "monochromic",
+     "name": "Monochromic",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/CTalvio/Ultrachromic/presets/monochromic_preset.css\");"
+    },
+    {
+     "id": "kaleidochromic",
+     "name": "Kaleidochromic",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/CTalvio/Ultrachromic/presets/kaleidochromic_preset.css\");"
+    },
+    {
+     "id": "novachromic",
+     "name": "Novachromic",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/CTalvio/Ultrachromic/presets/novachromic_preset.css\");"
+    },
+    {
+     "id": "custom",
+     "name": "Build your own",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/CTalvio/Ultrachromic/base.css\");\n@import url(\"https://cdn.jsdelivr.net/gh/CTalvio/Ultrachromic/accentlist.css\");"
+    }
+   ]
+  },
+  {
+   "id": "catppuccin",
+   "name": "Catppuccin",
+   "author": "catppuccin",
+   "website": "https://github.com/catppuccin/jellyfin",
+   "description": "Soft pastel colors in four flavours, from dark Mocha to light Latte.",
+   "preview": "https://github.com/catppuccin/jellyfin/raw/main/assets/latte.webp",
+   "variants": [
+    {
+     "id": "mocha",
+     "name": "Mocha",
+     "css": "@import url(\"https://jellyfin.catppuccin.com/theme.css\");\n@import url(\"https://jellyfin.catppuccin.com/catppuccin-mocha.css\");"
+    },
+    {
+     "id": "macchiato",
+     "name": "Macchiato",
+     "css": "@import url(\"https://jellyfin.catppuccin.com/theme.css\");\n@import url(\"https://jellyfin.catppuccin.com/catppuccin-macchiato.css\");"
+    },
+    {
+     "id": "frappe",
+     "name": "Frappé",
+     "css": "@import url(\"https://jellyfin.catppuccin.com/theme.css\");\n@import url(\"https://jellyfin.catppuccin.com/catppuccin-frappe.css\");"
+    },
+    {
+     "id": "latte",
+     "name": "Latte",
+     "css": "@import url(\"https://jellyfin.catppuccin.com/theme.css\");\n@import url(\"https://jellyfin.catppuccin.com/catppuccin-latte.css\");"
+    }
+   ]
+  },
+  {
+   "id": "jellyfish",
+   "name": "Jellyfish",
+   "author": "n00bcodr",
+   "website": "https://github.com/n00bcodr/Jellyfish",
+   "description": "Lively theme with lots of color schemes.",
+   "preview": "https://raw.githubusercontent.com/n00bcodr/Jellyfish/main/screenshots/home.png",
+   "variants": [
+    {
+     "id": "default",
+     "name": "Jellyfish",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/n00bcodr/Jellyfish@main/theme.css\");"
+    }
+   ]
+  },
+  {
+   "id": "neutralfin",
+   "name": "NeutralFin",
+   "author": "KartoffelChipss",
+   "website": "https://github.com/KartoffelChipss/NeutralFin",
+   "description": "Quiet, neutral greys based on ElegantFin.",
+   "preview": "https://github.com/KartoffelChipss/NeutralFin/raw/main/assets/neutralfin-movie2.webp",
+   "variants": [
+    {
+     "id": "default",
+     "name": "NeutralFin",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/KartoffelChipss/NeutralFin@latest/theme/neutralfin-minified.css\");"
+    }
+   ]
+  },
+  {
+   "id": "netflin",
+   "name": "Netflin",
+   "author": "ahza-code",
+   "website": "https://github.com/ahza-code/Netflin",
+   "description": "Netflix-style: big title art, rows of cards, red accents.",
+   "preview": "https://raw.githubusercontent.com/ahza-code/Netflin/main/Previews/desktop/01-home.webp",
+   "variants": [
+    {
+     "id": "default",
+     "name": "Netflin",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/ahza-code/Netflin@latest/Theme/Netflin.min.css\");"
+    }
+   ]
+  },
+  {
+   "id": "ijelly",
+   "name": "ijelly",
+   "author": "safiyu",
+   "website": "https://github.com/safiyu/ijelly",
+   "description": "Six looks for Jellyfin 12, from Apple TV to film-noir.",
+   "preview": "https://github.com/safiyu/ijelly/blob/main/screenshots/web/apple-library.jpg?raw=true",
+   "variants": [
+    {
+     "id": "default",
+     "name": "Apple TV",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/safiyu/ijelly@latest/ijelly.css\");"
+    },
+    {
+     "id": "noir",
+     "name": "Cinematheque Noir",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/safiyu/ijelly@latest/ijelly_noir.css\");"
+    },
+    {
+     "id": "editorial",
+     "name": "Editorial",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/safiyu/ijelly@latest/ijelly_editorial.css\");"
+    },
+    {
+     "id": "gallery",
+     "name": "Gallery",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/safiyu/ijelly@latest/ijelly_gallery.css\");"
+    },
+    {
+     "id": "blueprint",
+     "name": "Blueprint",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/safiyu/ijelly@latest/ijelly_blueprint.css\");"
+    },
+    {
+     "id": "tinted",
+     "name": "Poster-Tinted",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/safiyu/ijelly@latest/ijelly_tinted.css\");"
+    }
+   ]
+  },
+  {
+   "id": "zombie",
+   "name": "Zombie",
+   "author": "MakD",
+   "website": "https://github.com/MakD/zombie-release",
+   "description": "Pure black (AMOLED) theme, great on phones and OLED screens.",
+   "preview": "https://raw.githubusercontent.com/MakD/zombie-release/main/img/desktop/v12-home.jpg",
+   "variants": [
+    {
+     "id": "default",
+     "name": "Zombie",
+     "css": "@import url(https://cdn.jsdelivr.net/gh/MakD/zombie-release@latest/zombie_revived.css);"
+    }
+   ]
+  },
+  {
+   "id": "jellythemes",
+   "name": "JellyThemes",
+   "author": "kingchenc",
+   "website": "https://github.com/kingchenc/JellyThemes",
+   "description": "Six near-black themes, each with its own accent color.",
+   "preview": "https://raw.githubusercontent.com/kingchenc/JellyThemes/main/Themes/Obsidian/assets/preview/Obsidian.png",
+   "variants": [
+    {
+     "id": "obsidian",
+     "name": "Obsidian (violet)",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/kingchenc/JellyThemes@master/Themes/Obsidian/Obsidian.css\");"
+    },
+    {
+     "id": "solaris",
+     "name": "Solaris (gold)",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/kingchenc/JellyThemes@master/Themes/Solaris/Solaris.css\");"
+    },
+    {
+     "id": "nebula",
+     "name": "Nebula (cyan)",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/kingchenc/JellyThemes@master/Themes/Nebula/Nebula.css\");"
+    },
+    {
+     "id": "ember",
+     "name": "Ember (orange)",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/kingchenc/JellyThemes@master/Themes/Ember/Ember.css\");"
+    },
+    {
+     "id": "void",
+     "name": "Void (black)",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/kingchenc/JellyThemes@master/Themes/Void/Void.css\");"
+    },
+    {
+     "id": "phantom",
+     "name": "Phantom (slate)",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/kingchenc/JellyThemes@master/Themes/Phantom/Phantom.css\");"
+    }
+   ]
+  },
+  {
+   "id": "evergarden",
+   "name": "Evergarden",
+   "author": "evergardentheme",
+   "website": "https://github.com/evergardentheme/jellyfin",
+   "description": "Cozy, muted colors, one for each season.",
+   "preview": "https://github.com/evergardentheme/jellyfin/raw/main/assets/summer.webp",
+   "variants": [
+    {
+     "id": "winter",
+     "name": "Winter",
+     "css": "@import url(\"https://evergardentheme.github.io/jellyfin/evergarden-winter.css\");"
+    },
+    {
+     "id": "spring",
+     "name": "Spring",
+     "css": "@import url(\"https://evergardentheme.github.io/jellyfin/evergarden-spring.css\");"
+    },
+    {
+     "id": "summer",
+     "name": "Summer",
+     "css": "@import url(\"https://evergardentheme.github.io/jellyfin/evergarden-summer.css\");"
+    },
+    {
+     "id": "fall",
+     "name": "Fall",
+     "css": "@import url(\"https://evergardentheme.github.io/jellyfin/evergarden-fall.css\");"
+    }
+   ]
+  }
+ ],
+ "addons": [
+  {
+   "id": "lucide",
+   "name": "Jellyfin Lucide",
+   "author": "KartoffelChipss",
+   "website": "https://github.com/KartoffelChipss/Jellyfin-Lucide",
+   "description": "Clean outline icons (Lucide) instead of the default ones.",
+   "css": "@import url(\"https://cdn.jsdelivr.net/gh/KartoffelChipss/Jellyfin-Lucide@main/theme/jellyfin-lucide.css\");"
+  },
+  {
+   "id": "icon-metadata",
+   "name": "Jellyfin Icon Metadata",
+   "author": "Druidblack",
+   "website": "https://github.com/Druidblack/jellyfin-icon-metadata",
+   "description": "Logos instead of text links for IMDb, TMDB, AniList and others.",
+   "css": "@import url(\"https://cdn.jsdelivr.net/gh/Druidblack/jellyfin-icon-metadata@main/public-icon.css\");"
+  }
+ ],
+ "plugins": [
+  {
+   "id": "file-transformation",
+   "name": "File Transformation",
+   "group": "helpers",
+   "repo": "paradox",
+   "guid": "5e87cc92-571a-4d8d-8d98-d2d4147f9f90",
+   "description": "Lets other plugins change the web page safely. Added automatically when needed.",
+   "website": "https://github.com/IAmParadox27/jellyfin-plugin-file-transformation",
+   "hidden": true
+  },
+  {
+   "id": "plugin-pages",
+   "name": "Plugin Pages",
+   "group": "helpers",
+   "repo": "paradox",
+   "guid": "5b6550fa-a014-4f4c-8a2c-59a43680ac6d",
+   "description": "Lets plugins add their own pages. Added automatically when needed.",
+   "website": "https://github.com/IAmParadox27/jellyfin-plugin-pages",
+   "requires": [
+    "file-transformation"
+   ],
+   "hidden": true
+  },
+  {
+   "id": "jellyfin-enhanced",
+   "name": "Jellyfin Enhanced",
+   "group": "look",
+   "repo": "n00b",
+   "guid": "f69e946a-4b3c-4e9a-8f0a-8d7c1b2c4d9b",
+   "description": "Keyboard shortcuts, subtitle styling, reviews, quality tags and many small upgrades.",
+   "website": "https://github.com/n00bcodr/Jellyfin-Enhanced",
+   "requires": [
+    "file-transformation"
+   ]
+  },
+  {
+   "id": "featured",
+   "name": "Featured carousel",
+   "group": "look",
+   "repo": "spkes",
+   "guid": "08880a95-8467-4538-bab9-da69c7f4793f",
+   "description": "A big, Netflix-style slideshow of featured titles on the home page.",
+   "website": "https://github.com/spkesDE/jellyfin-featured-plugin",
+   "requires": [
+    "file-transformation"
+   ]
+  },
+  {
+   "id": "media-bar",
+   "name": "Media Bar",
+   "group": "look",
+   "repo": "paradox",
+   "guid": "08f615ea-2107-4f04-89cc-091035f54448",
+   "description": "Another featured banner for the home page, with backdrops and logos.",
+   "website": "https://github.com/IAmParadox27/jellyfin-plugin-media-bar",
+   "requires": [
+    "file-transformation"
+   ],
+   "note": "Pick Featured carousel or Media Bar, not both."
+  },
+  {
+   "id": "home-sections",
+   "name": "Home Screen Sections",
+   "group": "look",
+   "repo": "paradox",
+   "guid": "b8298e01-2697-407a-b44d-aa8dc795e850",
+   "description": "Rows like “Because you watched” and “Latest movies” that each person can arrange.",
+   "website": "https://github.com/IAmParadox27/jellyfin-plugin-home-sections",
+   "requires": [
+    "file-transformation",
+    "plugin-pages"
+   ]
+  },
+  {
+   "id": "collection-sections",
+   "name": "Collection Sections",
+   "group": "look",
+   "repo": "paradox",
+   "guid": "043b2c48-b3e0-4610-b398-8217b146d1a4",
+   "description": "Adds your collections and playlists as rows on the home page.",
+   "website": "https://github.com/IAmParadox27/jellyfin-plugin-collection-sections",
+   "requires": [
+    "home-sections"
+   ]
+  },
+  {
+   "id": "custom-tabs",
+   "name": "Custom Tabs",
+   "group": "look",
+   "repo": "paradox",
+   "guid": "fbacd0b6-fd46-4a05-b0a4-2045d6a135b0",
+   "description": "Your own tabs next to Home and Favorites.",
+   "website": "https://github.com/IAmParadox27/jellyfin-plugin-custom-tabs",
+   "requires": [
+    "file-transformation"
+   ]
+  },
+  {
+   "id": "media-preview",
+   "name": "Media Preview",
+   "group": "look",
+   "repo": "spkes",
+   "guid": "2c2ee6c1-bcd7-48e4-a7e8-e6b4d77d3df2",
+   "description": "Hover a poster to see a moving preview or trailer.",
+   "website": "https://github.com/spkesDE/jellyfin-media-preview-plugin",
+   "requires": [
+    "file-transformation"
+   ]
+  },
+  {
+   "id": "custom-logo",
+   "name": "Custom Logo",
+   "group": "look",
+   "repo": "logo",
+   "guid": "f3a1c0d2-7b5e-4a68-9d31-2e6c8b4f7a10",
+   "description": "Put your own logo and name on the login page and header.",
+   "website": "https://github.com/WimWamWom/jellyfin-plugin-custom-logo"
+  },
+  {
+   "id": "tweaks",
+   "name": "Jellyfin Tweaks",
+   "group": "look",
+   "repo": "n00b",
+   "guid": "dfee3828-01df-49df-85b1-5c2b75e5ea1a",
+   "description": "Set display settings (backdrops, theme music…) once for every device.",
+   "website": "https://github.com/n00bcodr/JellyfinTweaks"
+  },
+  {
+   "id": "intro-skipper",
+   "name": "Intro Skipper",
+   "group": "playback",
+   "repo": "intro",
+   "guid": "c83d86bb-a1e0-4c35-a113-e2101cf4ee6b",
+   "description": "Finds intros and credits by their sound and adds a Skip button.",
+   "website": "https://github.com/intro-skipper/intro-skipper"
+  },
+  {
+   "id": "inplayer-episodes",
+   "name": "In-player episode list",
+   "group": "playback",
+   "repo": "inplayer",
+   "guid": "73833d5f-0bcb-45dc-ab8b-7ce668f4345d",
+   "description": "Pick the next episode without leaving the video player.",
+   "website": "https://github.com/Namo2/InPlayerEpisodePreview",
+   "requires": [
+    "file-transformation"
+   ]
+  },
+  {
+   "id": "jellysleep",
+   "name": "Sleep timer",
+   "group": "playback",
+   "repo": "jon4hz",
+   "guid": "a760bbb5-7b7b-4fda-951c-f3c39d689a8f",
+   "description": "Stop playing after a time or at the end of the episode.",
+   "website": "https://github.com/jon4hz/jellyfin-plugin-jellysleep",
+   "requires": [
+    "file-transformation"
+   ]
+  },
+  {
+   "id": "anilist",
+   "name": "AniList",
+   "group": "anime",
+   "repo": "official",
+   "guid": "1bd22884-44be-40f3-ad95-fc4a7834ba2c",
+   "description": "Anime titles, art and ratings from AniList.",
+   "website": "https://github.com/jellyfin/jellyfin-plugin-anilist"
+  },
+  {
+   "id": "anidb",
+   "name": "AniDB",
+   "group": "anime",
+   "repo": "official",
+   "guid": "a2b2a7ed-aa28-4521-a64a-63d86901f246",
+   "description": "Anime episode data from AniDB.",
+   "website": "https://github.com/jellyfin/jellyfin-plugin-anidb"
+  },
+  {
+   "id": "ani-sync",
+   "name": "Ani-Sync",
+   "group": "anime",
+   "repo": "anisync",
+   "guid": "c78f11cf-93e6-4423-8c42-d2c255b70e47",
+   "description": "Marks what you watched on AniList, MyAnimeList, Kitsu and others.",
+   "website": "https://github.com/vosmiic/jellyfin-ani-sync"
+  },
+  {
+   "id": "smartlists",
+   "name": "SmartLists",
+   "group": "library",
+   "repo": "jyourstone",
+   "guid": "a0a2a7b2-747a-4113-8b39-757a9d267c79",
+   "description": "Playlists and collections that fill themselves from rules.",
+   "website": "https://github.com/jyourstone/jellyfin-smartlists-plugin",
+   "requires": [
+    "file-transformation",
+    "plugin-pages"
+   ]
+  },
+  {
+   "id": "tmdb-boxsets",
+   "name": "TMDb Box Sets",
+   "group": "library",
+   "repo": "official",
+   "guid": "bc4aad2e-d3d0-4725-a5e2-fd07949e5b42",
+   "description": "Groups movie series (Harry Potter, Marvel…) into collections by itself.",
+   "website": "https://github.com/jellyfin/jellyfin-plugin-tmdbboxsets"
+  },
+  {
+   "id": "fanart",
+   "name": "Fanart",
+   "group": "library",
+   "repo": "official",
+   "guid": "170a157f-ac6c-437a-abdd-ca9c25cebd39",
+   "description": "Extra logos, clear art and backgrounds from Fanart.tv.",
+   "website": "https://github.com/jellyfin/jellyfin-plugin-fanart"
+  },
+  {
+   "id": "open-subtitles",
+   "name": "Open Subtitles",
+   "group": "library",
+   "repo": "official",
+   "guid": "4b9ed42f-5185-48b5-9803-6ff2989014c4",
+   "description": "Download missing subtitles (free account needed).",
+   "website": "https://github.com/jellyfin/jellyfin-plugin-opensubtitles"
+  },
+  {
+   "id": "lrclib",
+   "name": "LrcLib lyrics",
+   "group": "library",
+   "repo": "official",
+   "guid": "d106ebe6-9ca8-4fbc-9cd1-a92a213da9f9",
+   "description": "Synced lyrics for your music from lrclib.net.",
+   "website": "https://github.com/jellyfin/jellyfin-plugin-lrclib"
+  },
+  {
+   "id": "bonfire",
+   "name": "Profiles (Bonfire)",
+   "group": "people",
+   "repo": "camp",
+   "guid": "b1462fca-774b-4b13-8d02-e2d4f2bc18b9",
+   "description": "“Who’s watching?” profiles with PINs, like streaming apps.",
+   "website": "https://github.com/AHouseOfBards/Bonfire-JellyProfiles"
+  },
+  {
+   "id": "playback-reporting",
+   "name": "Playback Reporting",
+   "group": "people",
+   "repo": "official",
+   "guid": "5c534381-91a3-43cb-907a-35aa02eb9d2c",
+   "description": "Who watched what and when, with charts.",
+   "website": "https://github.com/jellyfin/jellyfin-plugin-playbackreporting"
+  },
+  {
+   "id": "trakt",
+   "name": "Trakt",
+   "group": "people",
+   "repo": "official",
+   "guid": "4fe3201e-d6ae-4f2e-8917-e12bda571281",
+   "description": "Sync what you watch with Trakt.tv.",
+   "website": "https://github.com/jellyfin/jellyfin-plugin-trakt"
+  },
+  {
+   "id": "webhook",
+   "name": "Webhook",
+   "group": "people",
+   "repo": "official",
+   "guid": "71552a5a-5c5c-4350-a2ae-ebe451a30173",
+   "description": "Send new-episode and playback alerts to Discord, Telegram and more.",
+   "website": "https://github.com/jellyfin/jellyfin-plugin-webhook"
+  }
+ ]
+}
