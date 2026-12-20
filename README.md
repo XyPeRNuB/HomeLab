@@ -7,7 +7,7 @@
 **A dashboard and one-click app store for your Linux home server.**
 
 Live stats, your services and containers, 70 apps to install in a click,
-network traffic, logs and power, in one fast, good-looking page. For every distro.
+network traffic, logs and power, in one fast, good-looking page, in dark or light. For every distro.
 
 [![CI](https://github.com/XyPeRNuB/HomeLab/actions/workflows/ci.yml/badge.svg)](https://github.com/XyPeRNuB/HomeLab/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-8b8aff.svg)](LICENSE)
@@ -16,6 +16,8 @@ network traffic, logs and power, in one fast, good-looking page. For every distr
 [Install](#install) · [Features](#features) · [App Store](#app-store) · [Apps for your devices](#apps-for-your-devices) · [Configuration](docs/configuration.md) · [FAQ](#faq)
 
 <img src="docs/screenshots/overview.png" alt="Home Lab overview page" width="900">
+
+<sub>Dark and light themes: <a href="docs/screenshots/overview-light.png">see the light one</a></sub>
 
 </div>
 
@@ -72,9 +74,10 @@ Tested on x86-64. Nothing in Home Lab itself is tied to x86, so ARM64 boards (Ra
 
 ## Features
 
-**Overview** · CPU, memory, temperature and network at a glance with live sparklines; 24-hour
-history charts with hover read-outs; per-core load; memory, swap and disks; status chips
-that turn yellow or red when something needs you.
+**Overview** · a strip with your server, how many apps are running, disk space and uptime; tiles for
+CPU, memory, temperature and network, each with its details and a sparkline; 24-hour history charts with
+hover read-outs; per-core load; memory, swap and disks. A status pill at the top says *System operational*,
+or turns red when an app has failed or the server can't be reached.
 
 **Apps** · every service and container you care about with status, uptime and memory. Click
 one for its own page: live CPU and RAM charts, disk activity, processes, details, memory
@@ -85,7 +88,8 @@ settings, data, cache, logs, volumes, image and service user. The window lists e
 asks you to type the app's name for a clean uninstall, and never touches media or shared folders. Home Lab
 won't remove core system packages or anything the server needs to run (SSH, Docker, Home Lab itself).
 
-**App Store** · 70 self-hosted apps in 13 categories, searchable, each with its own logo. One click installs the app in
+**App Store** · its own place in the menu (and a Store button at the top on phones). 70 self-hosted apps
+in 13 categories, searchable, each with its own logo. One click installs the app in
 Docker with its folders, owner, time zone, generated passwords and a free port, and tells you
 how to log in. Pick an older version if the newest has a problem, or switch versions later.
 Update and remove are one click too; settings survive a reinstall. Plus 12
@@ -105,17 +109,24 @@ every interface with its addresses.
 **Settings** · server name, logins, the shared data folder, user/group IDs and time zone for
 apps, power options, the HTTPS certificate fingerprint, Docker status.
 
+**Look** · dark (navy) and light themes: *System* follows your device, or pick Light or Dark in the menu
+or in Settings; charts follow the theme. On phones: a tab bar (Overview, Apps, Network, Actions, More)
+and a Store button at the top.
+
 Also: <kbd>Ctrl</kbd>+<kbd>K</kbd> search for any page, app or action · keyboard shortcuts
-<kbd>1</kbd>–<kbd>6</kbd> · a collapsible sidebar · a phone layout with a slide-out menu ·
-installable as a web app.
+<kbd>1</kbd>–<kbd>6</kbd> and <kbd>/</kbd> for the store · a collapsible sidebar · installable as a web app.
 
 <table>
 <tr>
 <td width="50%"><img src="docs/screenshots/store.png" alt="App Store"><br><b>App Store</b> · 70 apps, each with its own logo, by category and searchable</td>
-<td width="50%"><img src="docs/screenshots/install.png" alt="Installing an app"><br><b>Install</b> · pick a version, choose your own username and password</td>
+<td width="50%"><img src="docs/screenshots/jellyfin-extras.png" alt="Jellyfin themes and plugins"><br><b>Jellyfin</b> · themes and plugins as switches, installed with it</td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/app.png" alt="An app's page"><br><b>App page</b> · live CPU and RAM, its login with Copy buttons, Open, Restart, Stop</td>
+<td width="50%"><img src="docs/screenshots/app.png" alt="An app's page"><br><b>App page</b> · live CPU and RAM, its login with Copy buttons, Open, Restart, Stop, Update, Uninstall</td>
+<td width="50%"><img src="docs/screenshots/uninstall.png" alt="Uninstall"><br><b>Uninstall</b> · keep the settings, or a clean uninstall that lists everything it removes</td>
+</tr>
+<tr>
+<td width="50%"><img src="docs/screenshots/overview-light.png" alt="Light theme"><br><b>Light theme</b> · or follow your device</td>
 <td width="50%"><img src="docs/screenshots/store-tools.png" alt="Media tools"><br><b>Media tools</b> · FFmpeg, yt-dlp, MediaInfo and more, installed with your package manager</td>
 </tr>
 <tr>
@@ -128,7 +139,7 @@ installable as a web app.
 </tr>
 </table>
 
-<p align="center"><img src="docs/screenshots/phone.png" alt="Home Lab on a phone" width="760"><br><sub>On a phone: the overview, your apps, and an installed app with its login</sub></p>
+<p align="center"><img src="docs/screenshots/phone.png" alt="Home Lab on a phone" width="760"><br><sub>On a phone: the overview, your apps (light theme), and an installed app</sub></p>
 
 ## App Store
 

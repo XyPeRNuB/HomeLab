@@ -485,8 +485,6 @@ async function loadSystem() {
 
   $('#host-name').textContent = s.host
   $('#host-os').textContent = s.os
-  $('#host-kernel').textContent = s.kernel
-  $('#host-kernel').title = s.kernel
   $('#host-uptime').textContent = fmtUptime(s.uptime)
   $('#foot-txt').textContent = `${features.name}${features.version ? ` ${features.version}` : ''} · ${s.host} · ${s.os}`
 
