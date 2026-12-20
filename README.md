@@ -85,6 +85,12 @@ settings, data, cache, logs, volumes, image and service user. The window lists e
 asks you to type the app's name for a clean uninstall, and never touches media or shared folders. Home Lab
 won't remove core system packages or anything the server needs to run (SSH, Docker, Home Lab itself).
 
+**App windows** · Open runs an app inside Home Lab, in a window you can move, resize, maximize, minimize to the
+dock and close; on phones it fills the screen, with a dock of open apps above the tab bar. Apps on a plain `http://`
+address go through Home Lab's relay: one HTTPS port per app (8444–8499) with Home Lab's certificate and login, so the
+browser allows them inside the page and nobody without your Home Lab login gets through. If a firewall is on, allow
+those ports (`sudo ufw allow 8444:8499/tcp`); Ctrl/⌘-click Open for a new tab as before.
+
 **App Store** · 70 self-hosted apps in 13 categories, searchable, each with its own logo. One click installs the app in
 Docker with its folders, owner, time zone, generated passwords and a free port, and tells you
 how to log in. Pick an older version if the newest has a problem, or switch versions later.
@@ -278,6 +284,7 @@ tests/install/store-e2e.sh                  # App Store end to end in Docker-in-
 tests/ui/run.sh                             # every page and control at desktop and phone size (Playwright)
 tests/install/gpu-e2e.sh                    # GPU passthrough + Jellyfin VAAPI, on a machine with /dev/dri
 python3 tests/unit/test_gpu.py              # reading GPU capabilities from vainfo
+tests/unit/run-relay-test.sh                # the app-window relay against a fake app (headers, uploads, WebSockets…)
 ```
 
 No build step: the page is plain HTML, CSS and JavaScript in `server/static`. See
