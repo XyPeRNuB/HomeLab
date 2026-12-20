@@ -665,6 +665,10 @@ def store_record(app_id):
 
 
 def store_url(rec):
+    # config.json "appUrls": {"jellyfin": "/jellyfin/"} opens a store app through the web server instead of its port
+    custom = (CFG.get("appUrls") or {}).get(rec["id"])
+    if isinstance(custom, str) and custom.startswith(("/", "http://", "https://")):
+        return custom
     c = CATALOG.get(rec["id"], {})
     port = rec.get("webHost")
     if not port:
