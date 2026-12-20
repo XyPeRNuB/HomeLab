@@ -3,7 +3,16 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a0b0f">
+<meta name="theme-color" content="#0b1120">
+<script>
+// the theme before anything paints: the saved choice, or the device's own (light or dark)
+(function () {
+  var pref = 'system'
+  try { pref = localStorage.getItem('homelab.theme') || 'system' } catch (e) {}
+  var light = pref === 'light' || (pref === 'system' && matchMedia('(prefers-color-scheme: light)').matches)
+  document.documentElement.dataset.theme = light ? 'light' : 'dark'
+})()
+</script>
 <title>Home Lab</title>
 <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/icon-32.png">
 <link rel="apple-touch-icon" href="/static/icons/icon-180.png">
@@ -80,6 +89,9 @@
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></symbol>
     <symbol id="i-calendar" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
     <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M12 20h.01M2 8.82a15 15 0 0 1 20 0M5 12.86a10 10 0 0 1 14 0M8.5 16.43a5 5 0 0 1 7 0"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></symbol>
+    <symbol id="i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+    <symbol id="i-monitor" viewBox="0 0 24 24"><rect width="20" height="14" x="2" y="3" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
   </defs>
 </svg>
 
@@ -88,14 +100,15 @@
   <a class="brand" href="#overview"><img class="brand-mark" src="/static/icons/icon-192.png" alt="" width="36" height="36"><span class="brand-txt"><b>Home Lab</b></span></a>
   <span class="spacer"></span>
   <button class="ibtn" data-palette aria-label="Search"><svg class="ic"><use href="#i-search"/></svg></button>
-  <span class="live sm-live" id="conn-m"><i></i><span>Live</span></span>
+  <a class="mbar-store" href="#store" data-nav="store"><svg class="ic sm"><use href="#i-store"/></svg><span>Store</span></a>
+  <span class="live sm-live" id="conn-m" title="Live"><i></i></span>
 </div>
 <div class="scrim" id="scrim"></div>
 <nav class="tabbar" aria-label="Pages">
   <a href="#overview" data-tab="overview"><svg class="ic"><use href="#i-dashboard"/></svg><span>Overview</span></a>
   <a href="#apps" data-tab="apps"><svg class="ic"><use href="#i-package"/></svg><span>Apps</span></a>
-  <a href="#store" data-tab="store"><svg class="ic"><use href="#i-store"/></svg><span>Store</span></a>
   <a href="#network" data-tab="network"><svg class="ic"><use href="#i-activity"/></svg><span>Network</span></a>
+  <a href="#actions" data-tab="actions"><svg class="ic"><use href="#i-wrench"/></svg><span>Actions</span></a>
   <button type="button" data-tab="more" id="tab-more" aria-label="More pages"><svg class="ic"><use href="#i-menu"/></svg><span>More</span></button>
 </nav>
 
@@ -108,7 +121,6 @@
     <button class="ibtn rail-toggle" id="rail-toggle" aria-label="Collapse the sidebar" data-tip="Collapse"><svg class="ic"><use href="#i-sidebar"/></svg></button>
     <button class="search-btn" data-palette aria-label="Search apps, pages and actions"><svg class="ic sm"><use href="#i-search"/></svg><span>Search…</span><kbd>Ctrl K</kbd></button>
     <nav class="nav" aria-label="Pages">
-      <div class="nav-lbl">Monitor</div>
       <div class="grp" data-grp="overview">
         <button class="grp-h" data-nav="overview" aria-expanded="false" aria-controls="sub-overview"><svg class="ic"><use href="#i-dashboard"/></svg><span>Overview</span><svg class="ic chev"><use href="#i-chev"/></svg></button>
         <div class="sub" id="sub-overview"><div>
@@ -119,11 +131,11 @@
       </div>
       <a class="grp-h solo" href="#network" data-nav="network"><svg class="ic"><use href="#i-activity"/></svg><span>Network</span></a>
       <a class="grp-h solo" href="#logs" data-nav="logs"><svg class="ic"><use href="#i-terminal"/></svg><span>Logs</span></a>
-      <div class="nav-lbl">Manage</div>
+      <a class="grp-h solo" href="#store" data-nav="store"><svg class="ic"><use href="#i-store"/></svg><span>App Store</span><small class="nav-n" id="nav-store-n"></small></a>
+      <hr class="nav-sep">
       <div class="grp" data-grp="apps">
         <button class="grp-h" data-nav="apps" aria-expanded="false" aria-controls="sub-apps"><svg class="ic"><use href="#i-package"/></svg><span>Apps</span><em id="nav-apps"></em><svg class="ic chev"><use href="#i-chev"/></svg></button>
         <div class="sub" id="sub-apps"><div>
-          <a href="#store" data-view="store" class="sub-store"><svg class="ic sm"><use href="#i-grid"/></svg><span>App Store</span><small id="nav-store-n"></small></a>
           <div id="nav-app-list"></div>
         </div></div>
       </div>
@@ -135,7 +147,7 @@
           <a href="#actions" data-jump="power-card"><svg class="ic sm"><use href="#i-power"/></svg><span>Power</span></a>
         </div></div>
       </div>
-      <div class="nav-lbl">System</div>
+      <hr class="nav-sep">
       <a class="grp-h solo" href="#settings" data-nav="settings"><svg class="ic"><use href="#i-settings"/></svg><span>Settings</span></a>
     </nav>
     <div class="native-box" id="native-box" hidden>
@@ -152,6 +164,7 @@
         <div><dt>uptime</dt><dd id="host-uptime">–</dd></div>
       </dl>
     </div>
+    <div class="theme-seg" role="radiogroup" aria-label="Theme"><button type="button" data-theme-set="system" role="radio" aria-label="Same as this device" data-tip="System"><svg class="ic sm"><use href="#i-monitor"/></svg></button><button type="button" data-theme-set="light" role="radio" aria-label="Light" data-tip="Light"><svg class="ic sm"><use href="#i-sun"/></svg></button><button type="button" data-theme-set="dark" role="radio" aria-label="Dark" data-tip="Dark"><svg class="ic sm"><use href="#i-moon"/></svg></button></div>
   </aside>
 
   <main class="main">
@@ -163,13 +176,18 @@
       </div>
       <div class="top-r">
         <span class="jobs-pill" id="jobs-pill" hidden><span class="spin" aria-hidden="true"></span><span>Working</span></span>
-        <span class="live" id="conn" role="status"><i></i><span>Live</span></span>
-        <span class="clock" id="clock"></span>
+        <span class="live" id="conn" role="status"><i></i><span>System operational</span></span>
       </div>
     </header>
 
     <!-- ============================================================ overview -->
     <section class="view" data-view="overview" id="overview" aria-label="Overview">
+      <div class="card strip" id="strip">
+        <div class="strip-host"><span class="strip-ic"><svg class="ic"><use href="#i-server"/></svg></span><div><b id="sp-host">–</b><small id="sp-os">&nbsp;</small></div></div>
+        <a class="strip-apps" href="#apps"><div class="strip-l"><i class="sdot good" id="sp-apps-dot"></i><span id="sp-apps">–</span></div><div class="strip-bar"><i id="sp-apps-bar"></i></div></a>
+        <div class="strip-item" id="sp-disk-box"><span class="strip-ic"><svg class="ic"><use href="#i-drive"/></svg></span><div><small>Disk space</small><b id="sp-disk">–</b></div></div>
+        <div class="strip-item"><span class="strip-ic"><svg class="ic"><use href="#i-clock"/></svg></span><div><small>Uptime</small><b id="sp-up">–</b></div></div>
+      </div>
       <div class="tiles">
         <article class="card tile g-tile" style="--s: var(--s-cpu)">
           <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-cpu"/></svg></span><span class="tile-t">CPU</span><span class="tile-badge" id="t-cpu-badge"></span></div>

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- New look across the whole dashboard and sign-in page: navy and teal, coloured icons, an overview with a server strip
+  (apps running, disk, uptime) and tiles with sparklines; a status pill shows whether everything is operational
+- Light and dark mode: System (follows the device), Light or Dark, in the sidebar and in Settings
+- The App Store has its own place: in the sidebar under Logs, and a Store button in the phone's top bar
+  (the phone's tab bar now has Actions instead)
+
 - Fixed: `homelab update --ref X` (and the piped installer) could install the folder it was started in instead of
   downloading the asked-for version
 

@@ -20,7 +20,7 @@ async function layout(pg, where) {
     const vw = document.documentElement.clientWidth
     if (document.scrollingElement.scrollWidth > vw + 1) out.push(`page is wider than the screen (${document.scrollingElement.scrollWidth} > ${vw})`)
     const visible = (el) => { const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(el).visibility !== 'hidden' }
-    for (const el of document.querySelectorAll('.btn, .tabbar a, .tabbar button, .xchip, .cat, .seg button')) {
+    for (const el of document.querySelectorAll('.btn, .tabbar a, .tabbar button, .xchip, .cat, .seg button, .mbar-store, .theme-seg button')) {
       if (!visible(el)) continue
       if (el.scrollWidth > el.clientWidth + 1) out.push(`text spills out of "${el.textContent.trim().slice(0, 30)}" (${el.scrollWidth} > ${el.clientWidth})`)
     }
@@ -63,22 +63,41 @@ async function run(kind, opts) {
   }
 
   if (phone) {
-    for (const t of ['overview', 'apps', 'store', 'network']) {
+    for (const t of ['overview', 'apps', 'network', 'actions']) {
       await pg.tap(`.tabbar [data-tab="${t}"]`); await pg.waitForTimeout(500)
       checks++
       if (!(await pg.locator(`.tabbar [data-tab="${t}"]`).getAttribute('class') || '').includes('on')) fail(`${kind} tab ${t}`, 'tab not marked')
       if (await pg.locator(`.view[data-view="${t}"]`).isHidden()) fail(`${kind} tab ${t}`, 'page not shown')
     }
+    await pg.tap('.mbar-store'); await pg.waitForTimeout(500)
+    checks++
+    if (await pg.locator('.view[data-view="store"]').isHidden()) fail(`${kind} top-bar Store`, 'the App Store did not open')
     await pg.tap('#tab-more'); await pg.waitForTimeout(500)
     checks++
     if (!(await pg.evaluate(() => document.body.classList.contains('drawer')))) fail(`${kind} More`, 'menu did not open')
     await pg.mouse.click(5, 5); await pg.waitForTimeout(400)
   } else {
+    await pg.click('.nav [data-nav="store"]'); await pg.waitForTimeout(500)
+    checks++
+    if (await pg.locator('.view[data-view="store"]').isHidden()) fail(`${kind} sidebar App Store`, 'the App Store did not open')
     await pg.keyboard.press('Control+k'); await pg.waitForTimeout(400)
     checks++
     if (!(await pg.locator('#palette').evaluate((d) => d.open))) fail(`${kind} search`, 'Ctrl+K did not open search')
     await pg.keyboard.press('Escape')
   }
+
+  // ---- theme switch ----
+  await pg.goto(`${BASE}/#settings`); await pg.waitForTimeout(1200)
+  for (const t of ['light', 'dark', 'system']) {
+    await pg.locator(`.kv-theme [data-theme-set="${t}"]`).click()
+    const want = t === 'system' ? (opts.colorScheme === 'light' ? 'light' : 'dark') : t
+    checks++
+    if ((await pg.evaluate(() => document.documentElement.dataset.theme)) !== want) fail(`${kind} theme ${t}`, 'did not switch')
+  }
+  await pg.locator('.kv-theme [data-theme-set="light"]').click(); await pg.reload(); await pg.waitForTimeout(800)
+  checks++
+  if ((await pg.evaluate(() => document.documentElement.dataset.theme)) !== 'light') fail(`${kind} theme`, 'the choice was not kept after a reload')
+  await pg.evaluate(() => localStorage.removeItem('homelab.theme')); await pg.reload(); await pg.waitForTimeout(500)
 
   // ---- App Store window for Jellyfin: every theme, style, icon pack, plugin and preset ----
   await pg.goto(`${BASE}/#store`); await pg.waitForTimeout(800)
@@ -155,9 +174,11 @@ async function run(kind, opts) {
 }
 
 ;(async () => {
-  await run('desktop', { viewport: { width: 1440, height: 950 } })
-  await run('phone', devices['Galaxy S9+'])
-  await run('small-phone', devices['iPhone SE'])
+  await run('desktop', { viewport: { width: 1440, height: 950 }, colorScheme: 'dark' })
+  await run('desktop-light', { viewport: { width: 1440, height: 950 }, colorScheme: 'light' })
+  await run('phone', { ...devices['Galaxy S9+'], colorScheme: 'dark' })
+  await run('phone-light', { ...devices['Galaxy S9+'], colorScheme: 'light' })
+  await run('small-phone', { ...devices['iPhone SE'], colorScheme: 'light' })
   console.log(`${checks} checks, ${fails.length} failures`)
   if (fails.length) { console.log('FAIL ui'); process.exit(1) }
   console.log('PASS ui')

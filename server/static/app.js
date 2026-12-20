@@ -264,7 +264,7 @@ function drawChart(id, hover = charts[id]?.hover ?? null) {
   }
   if (hover != null) {
     const x = Math.round(xs[hover]) + 0.5
-    ctx.fillStyle = 'rgba(255,255,255,.28)'
+    ctx.fillStyle = cssVar('--line-3')
     ctx.fillRect(x - 0.5, T, 1, ph)
     for (const s of st.series) {
       const y = yOf(s.cols[hover])
@@ -294,7 +294,7 @@ function drawBars(id, hover = charts[id]?.hover ?? null) {
   st.days.forEach((d, i) => {
     const cx = L + (i + 0.5) * slot
     xs.push(cx)
-    if (hover === i) { ctx.fillStyle = 'rgba(255,255,255,.05)'; ctx.fillRect(L + i * slot, T, slot, ph) }
+    if (hover === i) { ctx.fillStyle = cssVar('--chart-hover'); ctx.fillRect(L + i * slot, T, slot, ph) }
     ;[[d.rx, st.colors[0], cx - bw - 1], [d.tx, st.colors[1], cx + 1]].forEach(([v, color, x]) => {
       const bh = Math.max(v > 0 ? 2 : 0, (v / st.top) * ph)
       ctx.fillStyle = color
@@ -406,7 +406,7 @@ function drawSpark(c, st) {
     const xs = Array.from({ length: n }, (_, k) => 3 + (k * (w - 10)) / Math.max(1, n - 1))
     const ys = line.cols.map(yOf)
     const g = ctx.createLinearGradient(0, 0, 0, h)
-    g.addColorStop(0, rgba(line.color, i ? 0.08 : 0.18)); g.addColorStop(1, rgba(line.color, 0))
+    g.addColorStop(0, rgba(line.color, i ? 0.1 : 0.3)); g.addColorStop(1, rgba(line.color, 0))
     ctx.beginPath(); tracePath(ctx, xs, ys, h); ctx.fillStyle = g; ctx.fill()
     glowLine(ctx, xs, ys, line.color, 1.8)
     endDot(ctx, xs, ys, line.color, 3)
@@ -437,7 +437,9 @@ function drawOverview() {
     drawChart(id)
     if (charts[id].hover != null && el.classList.contains('hov')) showTip(id, Math.min(charts[id].hover, n - 1))
   }
-  const s1 = t1 - 3600
+  // tile sparklines: the last hour, or from the first sample when there's less, so they fill the tile on a new install
+  const first = series()[0]?.t
+  const s1 = Math.max(t1 - 3600, first != null && t1 - first >= 120 ? first : t1 - 3600)
   for (const [id, key, color, auto] of [['sp-cpu', 'cpu', '--s-cpu'], ['sp-mem', 'mem', '--s-mem'], ['sp-temp', 'temp', '--s-temp', true]]) {
     const c = document.getElementById(id)
     const n = clamp(Math.floor(c.clientWidth / 5), 20, 120)
@@ -553,11 +555,17 @@ async function loadSystem() {
 
 function setConn(ok) {
   online = ok
-  for (const [sel, txt] of [['#conn', ok ? 'Live' : 'Offline · retrying'], ['#conn-m', ok ? 'Live' : 'Offline']]) {
-    $(sel).classList.toggle('off', !ok)
-    $('span', $(sel)).textContent = txt
-  }
+  renderStatus()
   setHeader()
+}
+// the pill top right (and the dot in the phone's top bar): offline, apps that failed, or all good
+function renderStatus() {
+  const failed = apps.filter((a) => a.state === 'failed').length
+  const [cls, txt] = !online ? ['off', 'Offline · retrying'] : failed ? ['off', `${failed} app${failed > 1 ? 's' : ''} failed`] : ['', 'System operational']
+  $('#conn').classList.toggle('off', !!cls)
+  $('span', $('#conn')).textContent = txt
+  $('#conn-m').classList.toggle('off', !!cls)
+  $('#conn-m').title = txt
 }
 async function pollSystem() {
   try { await loadSystem(); setConn(true) } catch { setConn(false) }
@@ -565,28 +573,30 @@ async function pollSystem() {
 
 function renderChips() {
   if (view !== 'overview') return setSub('#chips', '')
+  renderStrip()
   const out = []
-  if (apps.length) {
-    const running = apps.filter((a) => a.state === 'active').length
-    const failed = apps.filter((a) => a.state === 'failed').length
-    if (failed) out.push(`<a class="chip bad" href="#apps">${icon('alert')}<b>${failed}</b> failed</a>`)
-    out.push(`<a class="chip good" href="#apps">${icon('check')}<b>${running}</b> of ${apps.length} apps running</a>`)
-  } else {
-    out.push(`<a class="chip" href="#store">${icon('grid')}Install your first app</a>`)
-  }
-  if (sys) {
-    const full = sys.disks.map((d) => [d, (d.used / d.total) * 100]).filter(([, p]) => p >= 85)
-    if (full.length) for (const [d, p] of full) out.push(`<a class="chip ${p >= 95 ? 'bad' : 'warn'}" href="#overview" data-jump="storage-card">${icon('drive')}${esc(d.label)} disk <b>${p.toFixed(0)}%</b> full</a>`)
-    else out.push(`<span class="chip good">${icon('drive')}Disk space OK</span>`)
-    if (sys.temp != null && sys.temp >= 75) out.push(`<span class="chip ${sys.temp >= 85 ? 'bad' : 'warn'}">${icon('temp')}<b>${sys.temp.toFixed(0)}°C</b> hot</span>`)
-    out.push(`<span class="chip">${icon('clock')}Up <b>${fmtUptime(sys.uptime)}</b></span>`)
-  }
-  // no Docker at all is a choice (installed with --no-docker), not a problem; only warn when it's installed but down
+  // the strip shows apps, disks and uptime; chips are only for what needs attention besides
   if (features.docker === false && features.dockerInstalled) out.push(`<a class="chip warn" href="#settings">${icon('package')}Docker isn't running</a>`)
-  if (netSummary) out.push(`<a class="chip" href="#network">${icon('activity')}This month <b>${fmtBytes(netSummary.month[0] + netSummary.month[1])}</b></a>`)
-  setSub('#chips', out.join(''))
+  if (sys && sys.temp != null && sys.temp >= 75) out.push(`<span class="chip ${sys.temp >= 85 ? 'bad' : 'warn'}">${icon('temp')}<b>${sys.temp.toFixed(0)}°C</b> hot</span>`)
+  return setSub('#chips', out.join(''))
 }
-
+function renderStrip() {
+  if (sys) {
+    $('#sp-host').textContent = sys.host
+    $('#sp-os').textContent = (sys.os || '').replace(/\s*\(.*\)\s*$/, '')
+    $('#sp-up').textContent = fmtUptime(sys.uptime)
+    const worst = sys.disks.map((d) => [d, (d.used / d.total) * 100]).sort((a, b) => b[1] - a[1])[0]
+    const box = $('#sp-disk-box')
+    box.classList.toggle('warn', !!worst && worst[1] >= 85 && worst[1] < 95)
+    box.classList.toggle('bad', !!worst && worst[1] >= 95)
+    $('#sp-disk').textContent = !worst ? '–' : worst[1] >= 85 ? `${worst[0].label} ${worst[1].toFixed(0)}% full` : 'OK'
+  }
+  const running = apps.filter((a) => a.state === 'active').length, failed = apps.filter((a) => a.state === 'failed').length
+  $('#sp-apps').innerHTML = apps.length ? `<b>${running}</b> of ${apps.length} apps running${failed ? ` · <span class="bad">${failed} failed</span>` : ''}` : 'No apps yet'
+  $('#sp-apps-dot').className = `sdot ${failed ? 'bad' : running ? 'good' : ''}`
+  $('#sp-apps-bar').style.width = `${apps.length ? (running / apps.length) * 100 : 0}%`
+  $('#sp-apps-bar').classList.toggle('bad', !!failed)
+}
 // --------------------------------------------------------------- header ----
 const PAGES = {
   overview: ['Overview', ''], apps: ['Apps', ''], store: ['App Store', ''], actions: ['Actions', 'Services, tasks and power for the server'],
@@ -594,17 +604,13 @@ const PAGES = {
   logs: ['Logs', 'What the server and its services have been saying'], settings: ['Settings', 'Logins, app folders, power and security'],
 }
 function setHeader() {
+  renderStatus()
   if (view === 'app') return
   const [title, sub] = PAGES[view] || ['', '']
   let t = title, s = sub
   if (view === 'overview') {
-    t = sys?.host || 'Overview'
-    if (!online) s = '<span class="bad">Can’t reach the server.</span> Retrying every few seconds…'
-    else if (apps.length) {
-      const failed = apps.filter((a) => a.state === 'failed').length
-      s = (failed ? `<span class="bad">${failed} app${failed > 1 ? 's' : ''} failed</span> · ` : '<span class="ok-dot"></span>All systems operational') +
-        (failed ? `${apps.filter((a) => a.state === 'active').length} of ${apps.length} apps running` : '')
-    } else s = sys ? '<span class="ok-dot"></span>All systems operational · no apps yet: try the App Store' : ''
+    t = 'Overview'
+    s = online ? 'Your home server at a glance' : '<span class="bad">Can’t reach the server.</span> Retrying every few seconds…'
   }
   if (view === 'apps') s = apps.length ? `${apps.length} app${apps.length > 1 ? 's' : ''} · ${apps.filter((a) => a.state === 'active').length} running` : 'Nothing installed yet'
   if (view === 'store') {
@@ -1563,6 +1569,28 @@ for (const id of ['#lg-unit', '#lg-prio']) $(id).addEventListener('change', () =
 let grepT = null
 $('#lg-grep').addEventListener('input', () => { clearTimeout(grepT); grepT = setTimeout(() => { $('#lg-body').dataset.text = ''; loadJournal() }, 400) })
 
+// ---------------------------------------------------------------- theme ----
+// System (follows the device), Light or Dark; saved per browser. Charts read their colours from the theme.
+const THEME_KEY = 'homelab.theme'
+const themePref = () => { try { return localStorage.getItem(THEME_KEY) || 'system' } catch { return 'system' } }
+const lightQuery = matchMedia('(prefers-color-scheme: light)')
+function applyTheme() {
+  const pref = themePref()
+  const t = pref === 'system' ? (lightQuery.matches ? 'light' : 'dark') : pref
+  document.documentElement.dataset.theme = t
+  $('meta[name="theme-color"]').content = t === 'light' ? '#f3f6fb' : '#0b1120'
+  for (const b of $$('[data-theme-set]')) { const on = b.dataset.themeSet === pref; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)) }
+  safe(redraw)
+}
+lightQuery.addEventListener('change', () => themePref() === 'system' && applyTheme())
+applyTheme()
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-theme-set]')
+  if (!b) return
+  try { localStorage.setItem(THEME_KEY, b.dataset.themeSet) } catch {}
+  applyTheme()
+})
+
 // ------------------------------------------------------------- settings ----
 async function loadSettings() {
   const s = await getJSON('/api/settings')
@@ -1571,6 +1599,7 @@ async function loadSettings() {
   const html = [
     card('General', 'home', `
       <label class="lbl">Server name<span class="inline"><input class="field" id="st-name" value="${esc(s.name)}" maxlength="40"><button class="btn" data-set="name" data-from="st-name">Save</button></span></label>
+      <div class="kv kv-theme"><span>Appearance</span><div class="theme-seg labeled" role="radiogroup" aria-label="Theme"><button type="button" data-theme-set="system" role="radio" aria-label="Same as this device" data-tip="System"><svg class="ic sm"><use href="#i-monitor"/></svg>System</button><button type="button" data-theme-set="light" role="radio" aria-label="Light" data-tip="Light"><svg class="ic sm"><use href="#i-sun"/></svg>Light</button><button type="button" data-theme-set="dark" role="radio" aria-label="Dark" data-tip="Dark"><svg class="ic sm"><use href="#i-moon"/></svg>Dark</button></div></div>
       ${row('Home Lab', esc(s.version))}${row('Server', esc(s.host))}${row('System', esc(s.os))}${row('Kernel', esc(s.kernel))}${row('Python', esc(s.python))}`),
     card('Logins', 'key', `
       <div class="users">${s.users.map((u) => `<div class="user"><span>${icon('key', 'sm')}<b>${esc(u)}</b>${u === s.user ? ' <span class="badge plain">you</span>' : ''}</span>${u === s.user ? '' : `<button class="ibtn danger" data-rm-user="${esc(u)}" aria-label="Remove ${esc(u)}" data-tip="Remove">${icon('trash')}</button>`}</div>`).join('')}</div>
@@ -1603,6 +1632,7 @@ async function loadSettings() {
       <a class="btn ghost" href="https://github.com/${REPO}" target="_blank" rel="noopener">${icon('external', 'sm')}Project on GitHub</a>`),
   ]
   setSub('#set-grid', html.join(''))
+  applyTheme() // mark the current choice in Appearance
 }
 document.addEventListener('click', async (e) => {
   const lo = e.target.closest('[data-logout]')
@@ -1687,7 +1717,7 @@ async function loadHistory() {
 
 // ----------------------------------------------------------- navigation ----
 const VIEWS = ['overview', 'apps', 'store', 'actions', 'network', 'logs', 'settings']
-const NAV_OF = { overview: 'overview', apps: 'apps', store: 'apps', app: 'apps', actions: 'actions', network: 'network', logs: 'logs', settings: 'settings' }
+const NAV_OF = { overview: 'overview', apps: 'apps', store: 'store', app: 'apps', actions: 'actions', network: 'network', logs: 'logs', settings: 'settings' }
 let view = 'overview'
 
 let openGroups
@@ -1711,8 +1741,8 @@ function markNav() {
   const cur = NAV_OF[view]
   $$('.grp-h').forEach((h) => h.classList.toggle('on', h.dataset.nav === cur))
   $$('#nav-app-list a').forEach((a) => a.classList.toggle('on', view === 'app' && a.dataset.app === viewApp))
-  $('.sub-store').classList.toggle('on', view === 'store')
-  const tab = view === 'app' ? 'apps' : ['overview', 'apps', 'store', 'network'].includes(view) ? view : 'more'
+  $$('[data-nav="store"]').forEach((a) => a.classList.toggle('on', view === 'store'))
+  const tab = view === 'app' ? 'apps' : view === 'store' ? '' : ['overview', 'apps', 'network', 'actions'].includes(view) ? view : 'more'
   document.querySelectorAll('.tabbar [data-tab]').forEach((t) => t.classList.toggle('on', t.dataset.tab === tab))
 }
 document.getElementById('tab-more').addEventListener('click', () => openDrawer())
@@ -1906,7 +1936,7 @@ async function loadFeatures() {
   if (view === 'store') renderStore()
   renderChips()
 }
-const tickClock = () => ($('#clock').textContent = new Date().toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' }))
+const tickClock = () => $('#clock') && ($('#clock').textContent = new Date().toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit' }))
 route()
 // the views have ids matching their hash, so the browser jumps to them on first load; start at the top
 addEventListener('load', () => scrollTo({ top: 0 }))

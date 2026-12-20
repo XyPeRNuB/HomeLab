@@ -8,6 +8,15 @@
 <title>Sign in · Home Lab</title>
 <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/icon-32.png">
 <link rel="apple-touch-icon" href="/static/icons/icon-180.png">
+<script>
+// the theme before anything paints: the saved choice, or the device's own (light or dark)
+(function () {
+  var pref = 'system'
+  try { pref = localStorage.getItem('homelab.theme') || 'system' } catch (e) {}
+  var light = pref === 'light' || (pref === 'system' && matchMedia('(prefers-color-scheme: light)').matches)
+  document.documentElement.dataset.theme = light ? 'light' : 'dark'
+})()
+</script>
 <style>
 @font-face { font-family: 'Inter'; src: url('/static/Inter.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
 :root {
