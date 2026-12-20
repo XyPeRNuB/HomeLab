@@ -666,7 +666,7 @@ function renderApps() {
     const [cls, label] = b ? ['warn busy', 'Working'] : STATE[a.state] || ['', a.state]
     const dis = b ? 'disabled' : ''
     const acts = []
-    if (a.url && on) acts.push(`<a class="btn" href="${esc(appUrl(a.url))}" target="_blank" rel="noopener" data-win="${esc(a.id)}">${icon('external', 'sm')}Open</a>`)
+    if (a.url && on) acts.push(`<a class="btn" href="${esc(appUrl(a.url))}" target="_blank" rel="noopener">${icon('external', 'sm')}Open</a>`)
     if (a.state !== 'missing') {
       if (on) {
         acts.push(`<button class="ibtn" data-act="restart" data-id="${esc(a.id)}" ${dis} aria-label="Restart ${esc(a.name)}" data-tip="Restart">${icon('restart')}</button>`)
@@ -766,7 +766,7 @@ function renderAppHead(a) {
   const [cls, label] = b ? ['warn busy', 'Working'] : STATE[a.state] || ['', a.state]
   const dis = b ? 'disabled' : ''
   const acts = []
-  if (a.url && on) acts.push(`<a class="btn primary" href="${esc(appUrl(a.url))}" target="_blank" rel="noopener" data-win="${esc(a.id)}">${icon('external', 'sm')}Open</a>`)
+  if (a.url && on) acts.push(`<a class="btn primary" href="${esc(appUrl(a.url))}" target="_blank" rel="noopener">${icon('external', 'sm')}Open</a>`)
   if (a.state !== 'missing') {
     if (on) {
       acts.push(`<button class="btn" data-act="restart" data-id="${esc(a.id)}" ${dis}>${icon('restart', 'sm')}Restart</button>`)
@@ -1224,178 +1224,6 @@ document.addEventListener('click', async (e) => {
 })
 $('#un-close').addEventListener('click', () => $('#un-dlg').close())
 
-
-// ---- app windows: apps open inside Home Lab, in windows you can move, resize, minimize and close ----
-const wins = new Map() // id -> { el, state: 'open' | 'min' | 'max', z }
-let winZ = 50
-const phoneLayout = () => matchMedia('(max-width: 960px)').matches
-const winGeo = (id) => { try { return JSON.parse(localStorage.getItem(`homelab.win.${id}`) || 'null') } catch { return null } }
-const saveGeo = (id, el) => {
-  if (phoneLayout()) return
-  const r = el.getBoundingClientRect()
-  try { localStorage.setItem(`homelab.win.${id}`, JSON.stringify({ x: r.left, y: r.top, w: r.width, h: r.height })) } catch {}
-}
-function frameFor(a) {
-  const host = location.hostname.includes(':') ? `[${location.hostname}]` : location.hostname
-  const fill = (u) => u && u.replace('{host}', host)
-  if (a.frame) return { url: fill(a.frame.url), check: fill(a.frame.check), relay: a.frame.relay }
-  return null
-}
-async function reachable(url) {
-  if (!url) return true
-  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 5000)
-  try { await fetch(url, { mode: 'no-cors', cache: 'no-store', signal: ctl.signal }); return true } catch { return false } finally { clearTimeout(t) }
-}
-function focusWin(id) {
-  const w = wins.get(id)
-  if (!w) return
-  w.el.style.zIndex = String(++winZ)
-  for (const [k, o] of wins) o.el.classList.toggle('front', k === id)
-  if (phoneLayout()) for (const [k, o] of wins) if (k !== id && o.state !== 'min') setWinState(k, 'min')
-}
-function setWinState(id, state) {
-  const w = wins.get(id)
-  if (!w) return
-  w.state = state
-  w.el.classList.toggle('min', state === 'min')
-  w.el.classList.toggle('max', state === 'max')
-  w.el.setAttribute('aria-hidden', String(state === 'min'))
-  if (state !== 'min') focusWin(id)
-  renderDock()
-}
-function closeWin(id) {
-  const w = wins.get(id)
-  if (!w) return
-  w.el.remove()
-  wins.delete(id)
-  renderDock()
-}
-function renderDock() {
-  const dock = $('#win-dock')
-  document.body.classList.toggle('has-dock', wins.size > 0)
-  dock.hidden = !wins.size
-  setSub(dock, [...wins.entries()].map(([id, w]) => {
-    const a = apps.find((x) => x.id === id) || { id, name: id }
-    return `<button type="button" class="dock-chip${w.state === 'min' ? ' min' : ''}${w.el.classList.contains('front') && w.state !== 'min' ? ' on' : ''}" data-dock="${esc(id)}" title="${esc(a.name)}">
-      ${avatar(appIcon(a.id, a.icon), hueOf(a.id), a.logo, a.logoLight)}<span>${esc(a.name)}</span>
-      <i class="dock-x" data-dock-close="${esc(id)}" role="button" aria-label="Close ${esc(a.name)}">${icon('x', 'sm')}</i></button>`
-  }).join(''))
-}
-async function openWindow(id) {
-  const a = apps.find((x) => x.id === id)
-  if (!a) return
-  if (wins.has(id)) { setWinState(id, wins.get(id).state === 'max' ? 'max' : 'open'); return }
-  const fr = frameFor(a)
-  const tabUrl = appUrl(a.url)
-  const el = document.createElement('section')
-  el.className = 'win'
-  el.dataset.winId = id
-  el.setAttribute('role', 'dialog')
-  el.setAttribute('aria-label', a.name)
-  const g = winGeo(id)
-  if (g && !phoneLayout()) {
-    const W = innerWidth, Hh = innerHeight
-    const w = Math.min(Math.max(g.w, 360), W - 16), h = Math.min(Math.max(g.h, 260), Hh - 16)
-    Object.assign(el.style, { left: `${Math.min(Math.max(g.x, 8), W - w - 8)}px`, top: `${Math.min(Math.max(g.y, 8), Hh - h - 8)}px`, width: `${w}px`, height: `${h}px` })
-  } else if (!phoneLayout()) {
-    const n = wins.size
-    Object.assign(el.style, { left: `${Math.max(16, (innerWidth - 1100) / 2) + n * 28}px`, top: `${48 + n * 28}px`,
-      width: `${Math.min(1100, innerWidth - 32)}px`, height: `${Math.min(720, innerHeight - 96)}px` })
-  }
-  el.innerHTML = `<header class="win-h">
-      ${avatar(appIcon(a.id, a.icon), hueOf(a.id), a.logo, a.logoLight)}
-      <div class="win-t"><b>${esc(a.name)}</b><small>${esc((fr?.url || tabUrl || '').replace(/^https?:\/\//, '').replace(/\/$/, ''))}</small></div>
-      <div class="win-btns">
-        <button type="button" class="ibtn" data-win-act="reload" aria-label="Reload" data-tip="Reload">${icon('restart', 'sm')}</button>
-        <a class="ibtn" href="${esc(tabUrl)}" target="_blank" rel="noopener" aria-label="Open in a new tab" data-tip="New tab">${icon('external', 'sm')}</a>
-        <button type="button" class="ibtn" data-win-act="min" aria-label="Minimize" data-tip="Minimize"><svg class="ic sm" viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button>
-        <button type="button" class="ibtn win-maxbtn" data-win-act="max" aria-label="Maximize" data-tip="Maximize"><svg class="ic sm" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg></button>
-        <button type="button" class="ibtn win-close" data-win-act="close" aria-label="Close" data-tip="Close">${icon('x', 'sm')}</button>
-      </div></header>
-    <div class="win-b"><div class="win-msg"><span class="spin" aria-hidden="true"></span><span>Opening ${esc(a.name)}…</span></div></div>
-    <i class="win-grip" aria-hidden="true"></i>`
-  document.body.appendChild(el)
-  wins.set(id, { el, state: phoneLayout() ? 'max' : 'open' })
-  setWinState(id, wins.get(id).state)
-  const body = $('.win-b', el)
-  const fail = (title, text) => {
-    body.innerHTML = `<div class="win-msg big">${icon('alert')}<b>${esc(title)}</b><p>${text}</p>
-      <div class="win-msg-acts">${fr?.check ? `<a class="btn" href="${esc(fr.check)}" target="_blank" rel="noopener">${icon('lock', 'sm')}Allow this browser</a>` : ''}
-      <a class="btn primary" href="${esc(tabUrl)}" target="_blank" rel="noopener">${icon('external', 'sm')}Open in a new tab</a></div></div>`
-  }
-  if (!fr) return fail(`${a.name} can't open in a window`, 'Its web page is on a plain http:// address Home Lab can’t pass through. It opens fine in a new tab.')
-  if (fr.relay && !(await reachable(fr.check))) {
-    if (!wins.has(id)) return
-    const port = (fr.check.match(/:(\d+)\//) || [])[1]
-    return fail('This window can’t reach the app yet',
-      `It goes through port <b>${esc(port)}</b> of your server. If a firewall is on, allow ports 8444–8499 (for example <code>sudo ufw allow 8444:8499/tcp</code>). In Firefox, press <b>Allow this browser</b> once to accept Home Lab’s certificate on that port.`)
-  }
-  if (!wins.has(id)) return
-  body.innerHTML = `<iframe src="${esc(fr.url)}" title="${esc(a.name)}" allow="fullscreen; autoplay; encrypted-media; picture-in-picture; clipboard-read; clipboard-write" allowfullscreen referrerpolicy="no-referrer"></iframe>`
-}
-document.addEventListener('click', (e) => {
-  const open = e.target.closest('a[data-win]')
-  if (open) {
-    if (e.ctrlKey || e.metaKey || e.shiftKey || e.button !== 0) return // a new tab, as usual
-    if (!apps.find((x) => x.id === open.dataset.win)) return // not in the list yet (just installed): a new tab
-    e.preventDefault()
-    if ($('#store-dlg').open) $('#store-dlg').close()
-    return openWindow(open.dataset.win)
-  }
-  const x = e.target.closest('[data-dock-close]')
-  if (x) { e.stopPropagation(); return closeWin(x.dataset.dockClose) }
-  const chip = e.target.closest('[data-dock]')
-  if (chip) {
-    const w = wins.get(chip.dataset.dock)
-    if (!w) return
-    const front = w.el.classList.contains('front') && w.state !== 'min'
-    return setWinState(chip.dataset.dock, front ? 'min' : phoneLayout() ? 'max' : w.prev || 'open')
-  }
-  const act = e.target.closest('[data-win-act]')
-  if (act) {
-    const id = act.closest('.win').dataset.winId, w = wins.get(id)
-    if (act.dataset.winAct === 'close') return closeWin(id)
-    if (act.dataset.winAct === 'min') { w.prev = w.state; return setWinState(id, 'min') }
-    if (act.dataset.winAct === 'max') return setWinState(id, w.state === 'max' ? 'open' : 'max')
-    if (act.dataset.winAct === 'reload') { const f = $('iframe', w.el); if (f) f.src = f.src; return }
-  }
-  const win = e.target.closest('.win')
-  if (win) focusWin(win.dataset.winId)
-})
-document.addEventListener('dblclick', (e) => {
-  const h = e.target.closest('.win-h')
-  if (!h || e.target.closest('.win-btns') || phoneLayout()) return
-  const id = h.closest('.win').dataset.winId
-  setWinState(id, wins.get(id).state === 'max' ? 'open' : 'max')
-})
-// drag by the title bar, resize from the corner (desktop); iframes ignore the pointer meanwhile
-document.addEventListener('pointerdown', (e) => {
-  if (phoneLayout() || e.button !== 0) return
-  const grip = e.target.closest('.win-grip'), head = e.target.closest('.win-h')
-  if (!grip && (!head || e.target.closest('.win-btns'))) return
-  const el = (grip || head).closest('.win'), id = el.dataset.winId, w = wins.get(id)
-  if (w.state === 'max' && !grip) return
-  e.preventDefault()
-  focusWin(id)
-  const r = el.getBoundingClientRect(), sx = e.clientX, sy = e.clientY
-  document.body.classList.add('win-moving')
-  const move = (ev) => {
-    if (grip) {
-      el.style.width = `${Math.max(360, Math.min(innerWidth - r.left - 4, r.width + ev.clientX - sx))}px`
-      el.style.height = `${Math.max(260, Math.min(innerHeight - r.top - 4, r.height + ev.clientY - sy))}px`
-    } else {
-      el.style.left = `${Math.min(Math.max(-r.width + 120, r.left + ev.clientX - sx), innerWidth - 120)}px`
-      el.style.top = `${Math.min(Math.max(0, r.top + ev.clientY - sy), innerHeight - 44)}px`
-    }
-  }
-  const up = () => {
-    document.removeEventListener('pointermove', move); document.removeEventListener('pointerup', up)
-    document.body.classList.remove('win-moving')
-    saveGeo(id, el)
-  }
-  document.addEventListener('pointermove', move); document.addEventListener('pointerup', up)
-})
-
 let storeOpen = null
 function openStoreApp(id) {
   storeOpen = id
@@ -1447,7 +1275,7 @@ function renderStoreDialog() {
   const btns = []
   const busyNow = job && job.state === 'running'
   if (a.installed) {
-    if (a.url) btns.push(`<a class="btn primary" href="${esc(appUrl(a.url))}" target="_blank" rel="noopener" data-win="${esc(a.id)}">${icon('external', 'sm')}Open</a>`)
+    if (a.url) btns.push(`<a class="btn primary" href="${esc(appUrl(a.url))}" target="_blank" rel="noopener">${icon('external', 'sm')}Open</a>`)
     btns.push(`<a class="btn" href="#app-${esc(a.id)}" data-close-store>${icon('chart', 'sm')}App page</a>`)
     const cur = a.version === a.defaultVersion ? '' : a.version
     const switching = (storeVersionPick[a.id] ?? cur) !== cur

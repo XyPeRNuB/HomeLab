@@ -2,9 +2,6 @@
 
 ## Unreleased
 
-- App windows: Open shows the app inside Home Lab in a window (move, resize, maximize, minimize to a dock, close);
-  full screen on phones. Plain-http apps go through an HTTPS relay on ports 8444–8499 that needs your Home Lab login
-
 - GPU video conversion: media apps get the server's GPU; Jellyfin's hardware transcoding (VAAPI) is switched on for
   exactly the formats the GPU reports. Existing installs get it with Update
 - The store window says where your data folder is inside the app (e.g. `/data` in Jellyfin)

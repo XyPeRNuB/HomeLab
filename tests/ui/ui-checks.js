@@ -44,18 +44,8 @@ async function run(kind, opts) {
   const ctx = await b.newContext({ ignoreHTTPSErrors: true, ...opts })
   const pg = await ctx.newPage()
   pg.on('pageerror', (e) => fail(kind, `JavaScript error: ${e.message}`))
-  // only Home Lab's own page: apps inside windows log their own errors (e.g. a service worker refusing a self-signed certificate)
-  // (Home Lab has no service worker, so a service-worker certificate error always comes from an app in a window)
-  pg.on('console', (m) => {
-    if (m.type() !== 'error' || !(m.location().url || BASE).startsWith(BASE)) return
-    if (/Failed to load resource|favicon|SSL certificate error occurred when fetching the script/.test(m.text())) return
-    fail(kind, `console: ${m.text()}`)
-  })
+  pg.on('console', (m) => { if (m.type() === 'error' && !/Failed to load resource|favicon/.test(m.text())) fail(kind, `console: ${m.text()}`) })
   const phone = !!opts.isMobile
-  // an app page inside a window must load for real, not as an error page
-  pg.on('response', (r) => {
-    if (r.request().resourceType() === 'document' && r.frame() !== pg.mainFrame() && r.status() >= 400) fail(kind, `window page ${r.url()} answered ${r.status()}`)
-  })
 
   await pg.goto(BASE + '/login')
   await layout(pg, `${kind} login`)
@@ -161,51 +151,6 @@ async function run(kind, opts) {
     }
     await pg.click('[data-un="cancel"]').catch(() => pg.click('#un-close'))
   }
-  // ---- app windows: open, minimize to the dock, restore, maximize, move, close ----
-  await pg.goto(`${BASE}/#apps`); await pg.waitForTimeout(1500)
-  for (const id of ['it-tools', 'qbittorrent']) {
-    const w = `${kind} window ${id}`
-    await pg.locator(`#apps-list a[data-win="${id}"]`).first().click()
-    try {
-      await pg.waitForSelector(`.win[data-win-id="${id}"] iframe`, { timeout: 15000 })
-    } catch {
-      fail(w, 'no app page in the window: ' + ((await pg.locator(`.win[data-win-id="${id}"] .win-b`).textContent()) || '').trim())
-    }
-    await pg.waitForTimeout(2500)
-    let text = ''
-    for (const f of pg.frames()) if (f !== pg.mainFrame() && f.url().startsWith('https://')) { try { text += (await f.textContent('body', { timeout: 5000 })) || '' } catch {} }
-    checks++
-    if (!text.trim()) fail(w, `the app's page is empty in the window (${pg.frames().map((f) => f.url()).join(', ')})`)
-    await layout(pg, w)
-    await shot(pg, `${kind}-window-${id}`)
-    await pg.click(`.win[data-win-id="${id}"] [data-win-act="min"]`)
-    checks++
-    if (await pg.locator(`.win[data-win-id="${id}"]`).isVisible()) fail(w, 'minimize left it on screen')
-    if (!(await pg.locator(`[data-dock="${id}"]`).isVisible())) fail(w, 'no chip in the dock')
-    await pg.click(`[data-dock="${id}"]`)
-    checks++
-    if (!(await pg.locator(`.win[data-win-id="${id}"]`).isVisible())) fail(w, 'the dock chip did not bring it back')
-    if (!phone) {
-      const box = await pg.locator(`.win[data-win-id="${id}"] .win-h`).boundingBox()
-      await pg.mouse.move(box.x + 120, box.y + 20); await pg.mouse.down(); await pg.mouse.move(box.x + 220, box.y + 90, { steps: 5 }); await pg.mouse.up()
-      const box2 = await pg.locator(`.win[data-win-id="${id}"]`).boundingBox()
-      checks++
-      if (Math.abs(box2.x - (box.x + 100)) > 3) fail(w, `drag didn't move it (${box.x} -> ${box2.x})`)
-      await pg.click(`.win[data-win-id="${id}"] [data-win-act="max"]`)
-      const mb = await pg.locator(`.win[data-win-id="${id}"]`).boundingBox()
-      checks++
-      if (mb.width < (opts.viewport?.width || 1000) - 40) fail(w, 'maximize did not fill the screen')
-      await layout(pg, `${w} maximized`)
-    }
-    await pg.click(`.win[data-win-id="${id}"] [data-win-act="min"]`) // out of the way of the page for the next one
-  }
-  for (const id of ['it-tools', 'qbittorrent']) await pg.click(`[data-dock="${id}"]`)
-  checks++
-  if ((await pg.locator('.win:visible').count()) !== (phone ? 1 : 2)) fail(`${kind} windows`, `${await pg.locator('.win:visible').count()} windows on screen`)
-  for (const id of ['it-tools', 'qbittorrent']) await pg.click(`[data-dock-close="${id}"]`)
-  checks++
-  if (await pg.locator('.win').count()) fail(`${kind} windows`, 'closing left a window')
-  if (await pg.locator('#win-dock').isVisible()) fail(`${kind} windows`, 'the dock stayed after the last window closed')
   await b.close()
 }
 

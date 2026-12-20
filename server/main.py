@@ -29,8 +29,6 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-import relay as relay_mod
-
 VERSION = "1.0.0"
 HERE = Path(__file__).resolve().parent
 CONFIG_FILE = Path(os.environ.get("HOMELAB_CONFIG", "/etc/homelab/config.json"))
@@ -683,7 +681,7 @@ def app_by_id(app_id):
 
 def app_status(a):
     st = docker_status(a["target"]) if a["kind"] == "docker" else systemd_status(a["target"])
-    return {**{k: v for k, v in a.items() if k != "target"}, **st, "frame": app_frame(a)}
+    return {**{k: v for k, v in a.items() if k != "target"}, **st}
 
 
 @app.get("/api/apps")
@@ -2084,119 +2082,6 @@ def api_history(hours: float = 24):
 _bg = None
 
 
-# --------------------------------------------------------- app windows ----
-# Apps open in a window inside Home Lab. A page on another https address (or a path on this one) loads directly;
-# an app with a plain http:// address goes through the relay: an https port 8444-8499 in front of it (relay.py).
-RELAY_PORTS = range(8444, 8500)
-RELAY_FILE = STATE / "relay.json"
-
-
-def relay_auth(cookie, authorization, ip, agent):
-    now = time.time()
-    _fails[ip] = [t for t in _fails[ip] if now - t < 600]
-    if len(_fails[ip]) >= 10:
-        return "bad"
-    token = ""
-    for part in cookie.split(";"):
-        k, _, v = part.strip().partition("=")
-        if k == SESSION_COOKIE:
-            token = v
-    if token and len(token) <= 100:
-        rec = _sessions.get(hashlib.sha256(token.encode()).hexdigest())
-        if rec and rec["exp"] > now and rec.get("fp") and rec["fp"] == login_fp(rec["u"]):
-            return "ok"
-    user = login_user(authorization or "")
-    if user:
-        return "ok"
-    if user is False:
-        _fails[ip].append(now)
-        return "bad"
-    return "none"
-
-
-RELAY = relay_mod.Relay(relay_auth, SESSION_COOKIE, None)
-# store apps listen on the Docker host: this machine, unless DOCKER_HOST points at another one
-_dh = re.match(r"^tcp://\[?([^\]/]+?)\]?:\d+", os.environ.get("DOCKER_HOST", ""))
-APPS_HOST = _dh.group(1) if _dh else "127.0.0.1"
-
-
-def relay_target(a):
-    """(host, port, path) of an app's plain-http web page, or None if it doesn't need the relay."""
-    if a.get("store"):
-        rec = store_record(a["id"]) or {}
-        c = CATALOG.get(a["id"], {})
-        if not rec.get("webHost") or c.get("scheme", "http") != "http":
-            return None
-        return APPS_HOST, int(rec["webHost"]), c.get("path", "/")
-    url = a.get("url") or ""
-    m = re.match(r"^http://(\{host\}|localhost|127\.0\.0\.1|\[::1\])(?::(\d{1,5}))?(/.*)?$", url)
-    if not m:
-        return None
-    return "127.0.0.1", int(m.group(2) or 80), m.group(3) or "/"
-
-
-def relay_plan():
-    """{app id: (relay port, host, port, path)}; a port once given to an app stays its own."""
-    try:
-        saved = json.loads(RELAY_FILE.read_text())
-    except (OSError, ValueError):
-        saved = {}
-    want = {}
-    for a in all_apps():
-        t = relay_target(a)
-        if t:
-            want[a["id"]] = t
-    own = int(CFG.get("port", 8443))
-    ports, used = {}, set()
-    for app_id in want:  # first, apps keep the port they had
-        p = saved.get(app_id)
-        if p in RELAY_PORTS and p != own and p not in used and p not in _relay_busy:
-            ports[app_id] = p
-            used.add(p)
-    for app_id in want:  # then new apps get the lowest free one
-        if app_id not in ports:
-            p = next((x for x in RELAY_PORTS if x != own and x not in used and x not in _relay_busy), None)
-            if p is not None:
-                ports[app_id] = p
-                used.add(p)
-    plan = {i: (ports[i], *want[i]) for i in want if i in ports}
-    new = {i: v[0] for i, v in plan.items()}
-    if new != {i: saved.get(i) for i in new} or set(saved) - set(new):
-        tmp = RELAY_FILE.with_suffix(".tmp")
-        tmp.write_text(json.dumps(new))
-        tmp.replace(RELAY_FILE)
-    return plan
-
-
-_relay_plan = {}
-_relay_errors = {}
-_relay_busy = set()  # ports something else on the server already uses: skipped from then on
-
-
-async def relay_sync():
-    global _relay_plan, _relay_errors
-    tls = CFG.get("tls") or {}
-    if not RELAY.ssl:
-        if not tls.get("cert") or not tls.get("key"):
-            return
-        RELAY.configure(tls["cert"], tls["key"], CFG.get("listen", "0.0.0.0"))
-    plan = await asyncio.to_thread(relay_plan)
-    _relay_errors = await RELAY.sync({p: (h, port) for p, h, port, _ in plan.values()})
-    _relay_busy.update(_relay_errors)
-    _relay_plan = plan
-
-
-def app_frame(a):
-    """Where the window loads the app: {"url", "relay"}; {host} is filled in by the page."""
-    p = _relay_plan.get(a["id"])
-    if p and p[0] not in _relay_errors:
-        return {"url": f"https://{{host}}:{p[0]}{p[3]}", "relay": True, "check": f"https://{{host}}:{p[0]}{relay_mod.PING}"}
-    url = a.get("url") or ""
-    if url.startswith("/") or url.startswith("https://"):
-        return {"url": url, "relay": False}
-    return None
-
-
 async def start_background():
     global _bg
     STATE.mkdir(parents=True, exist_ok=True)
@@ -2209,11 +2094,6 @@ async def start_background():
         n = 0
         while True:
             await asyncio.sleep(2)
-            if n % 3 == 0:
-                try:
-                    await relay_sync()
-                except Exception as e:  # windows fall back to new tabs; the dashboard keeps going
-                    print("relay:", e)
             try:
                 sampler.sample()
                 traffic.add(sampler.net_raw)
