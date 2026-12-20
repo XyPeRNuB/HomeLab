@@ -26,7 +26,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 VERSION = "1.0.0"
@@ -255,8 +255,30 @@ def safe_next(nxt):
     return nxt if nxt.startswith("/") and not nxt.startswith(("//", "/\\")) and len(nxt) < 300 else "/"
 
 
+# Pages link their CSS and scripts with a version from the files' contents, and everything under /static is
+# revalidated before use: an app or browser never runs an old script against a new page after an update.
+def asset_version():
+    h = hashlib.sha256()
+    for name in ("app.js", "style.css", "login.js"):
+        with contextlib.suppress(OSError):
+            h.update((HERE / "static" / name).read_bytes())
+    return h.hexdigest()[:12]
+
+
+ASSET_V = asset_version()
+
+
+def page_html(name):
+    text = (HERE / "static" / name).read_text()
+    for asset in ("style.css", "app.js", "login.js"):
+        text = text.replace(f'"/static/{asset}"', f'"/static/{asset}?v={ASSET_V}"')
+    return HTMLResponse(text, headers={"Cache-Control": "no-cache"})
+
+
 def harden(request, r):
     r.headers.setdefault("X-Content-Type-Options", "nosniff")
+    if request.url.path.startswith("/static/"):
+        r.headers.setdefault("Cache-Control", "no-cache")
     r.headers.setdefault("X-Frame-Options", "DENY")
     r.headers.setdefault("Referrer-Policy", "same-origin")
     if request.url.path.startswith("/api/"):
@@ -307,7 +329,7 @@ async def require_login(request: Request, call_next):
 def login_page(request: Request):
     if session_of(request)[1]:
         return RedirectResponse(safe_next(request.query_params.get("next")), status_code=303)
-    return FileResponse(HERE / "static" / "login.html", headers={"Cache-Control": "no-cache"})
+    return page_html("login.html")
 
 
 @app.post("/api/login")
@@ -2125,4 +2147,4 @@ app.mount("/static", StaticFiles(directory=HERE / "static"), name="static")
 
 @app.get("/")
 def index():
-    return FileResponse(HERE / "static" / "index.html", headers={"Cache-Control": "no-cache"})
+    return page_html("index.html")
