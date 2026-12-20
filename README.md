@@ -166,7 +166,8 @@ the checksum checked, because distro versions are too old to work. Home Lab only
 installed, and never when that would take other packages with it. A few aren't packaged for every
 distro (HandBrake CLI is Debian/Ubuntu/Arch only); the store says so.
 
-**Jellyfin themes & plugins.** Jellyfin's store window has a *Themes & plugins* panel: 13 themes
+**Jellyfin themes & plugins.** Jellyfin's store window has a *Themes & plugins* panel: our own
+[JellyLab](https://github.com/XyPeRNuB/JellyLab) theme (Tonight, Spoiler Shield, recaps, live watch stats, 3D spotlight, five colours) plus 13 more
 with previews (Nebula, ElegantFin, Abyss, Scyfin, Ultrachromic, Catppuccin, Netflin, …), two icon packs
 and 26 plugins as on/off switches (Jellyfin Enhanced, Intro Skipper, Featured carousel, Home Screen
 Sections, AniList, Ani-Sync, SmartLists, Playback Reporting, …), picked from

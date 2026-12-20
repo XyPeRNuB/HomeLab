@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- JellyLab, Home Lab's own Jellyfin theme, is first in the App Store's theme list and the new Recommended look.
+  It adds what the big streaming apps lack: Tonight (pick 30 min / 1 hour / 2 hours and see what fits and when
+  you'll be done), done-by times and show progress on cards, Spoiler Shield for episodes you haven't reached,
+  "Previously…" recaps, Ctrl+K quick jump, a live Lab Report of your watching, ambient light from the artwork and
+  a per-person accent colour; plus a 3D spotlight and a Top 10 row. Five colours (Crimson, Ocean, Emerald,
+  Violet, Amber). Themes can now bring a script: Home Lab adds the JavaScript Injector
+  plugin for it and removes both again when you pick another theme (github.com/XyPeRNuB/JellyLab)
+- Store apps can open at a path instead of their port (`"appUrls": {"jellyfin": "/jellyfin/"}` in config.json),
+  so they open inside the desktop app's window when they sit behind the web server
+
 - New look across the whole dashboard and sign-in page: navy and teal, coloured icons, an overview with a server strip
   (apps running, disk, uptime) and tiles with sparklines; a status pill shows whether everything is operational
 - Light and dark mode: System (follows the device), Light or Dark, in the sidebar and in Settings

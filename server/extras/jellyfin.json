@@ -1,6 +1,6 @@
 {
  "app": "jellyfin",
- "about": "Themes and plugins picked from awesome-jellyfin (github.com/awesome-jellyfin/awesome-jellyfin). Nothing here is bundled: themes load from their authors, plugins download from their own repositories at install time.",
+ "about": "Home Lab's own JellyLab theme, plus themes and plugins picked from awesome-jellyfin (github.com/awesome-jellyfin/awesome-jellyfin). Nothing here is bundled: themes load from their authors, plugins download from their own repositories at install time.",
  "readyLog": "Main: Startup complete",
  "groups": [
   {
@@ -25,8 +25,8 @@
   }
  ],
  "recommended": {
-  "theme": "nebula",
-  "variant": "default",
+  "theme": "jellylab",
+  "variant": "crimson",
   "addons": [],
   "plugins": [
    "jellyfin-enhanced",
@@ -96,6 +96,48 @@
   }
  ],
  "themes": [
+  {
+   "id": "jellylab",
+   "name": "JellyLab",
+   "author": "Home Lab",
+   "website": "https://github.com/XyPeRNuB/JellyLab",
+   "description": "Home Lab's own theme, with what Netflix and Prime don't have: Tonight (what fits your free time), done-by times, Spoiler Shield, recaps, Ctrl+K quick jump and live watch stats. 3D spotlight, ambient light.",
+   "preview": "https://raw.githubusercontent.com/XyPeRNuB/JellyLab/v2.0.0/docs/home.png",
+   "script": {
+    "src": "https://cdn.jsdelivr.net/gh/XyPeRNuB/JellyLab@v2.0.0/theme/jellylab.js",
+    "brand": "HOME LAB"
+   },
+   "requires": [
+    "js-injector"
+   ],
+   "variants": [
+    {
+     "id": "crimson",
+     "name": "Crimson",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/XyPeRNuB/JellyLab@v2.0.0/theme/jellylab.css\");"
+    },
+    {
+     "id": "ocean",
+     "name": "Ocean",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/XyPeRNuB/JellyLab@v2.0.0/theme/jellylab.css\");\n:root { --hlc-rgb: 56, 132, 255; --hlc-red-2: #6aa6ff; }"
+    },
+    {
+     "id": "emerald",
+     "name": "Emerald",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/XyPeRNuB/JellyLab@v2.0.0/theme/jellylab.css\");\n:root { --hlc-rgb: 16, 185, 129; --hlc-red-2: #34d399; }"
+    },
+    {
+     "id": "violet",
+     "name": "Violet",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/XyPeRNuB/JellyLab@v2.0.0/theme/jellylab.css\");\n:root { --hlc-rgb: 139, 92, 246; --hlc-red-2: #a78bfa; }"
+    },
+    {
+     "id": "amber",
+     "name": "Amber",
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/XyPeRNuB/JellyLab@v2.0.0/theme/jellylab.css\");\n:root { --hlc-rgb: 245, 158, 11; --hlc-red-2: #fbbf24; }"
+    }
+   ]
+  },
   {
    "id": "nebula",
    "name": "Nebula",
@@ -432,6 +474,16 @@
    "requires": [
     "file-transformation"
    ],
+   "hidden": true
+  },
+  {
+   "id": "js-injector",
+   "name": "JavaScript Injector",
+   "group": "helpers",
+   "repo": "n00b",
+   "guid": "f5a34f7b-2e8a-4e6a-a722-3a216a81b374",
+   "website": "https://github.com/n00bcodr/Jellyfin-JavaScript-Injector",
+   "description": "Lets a theme add its own script to the web page. Added automatically when a theme needs it.",
    "hidden": true
   },
   {

@@ -1047,6 +1047,46 @@ def set_theme_css(cfg_dir, css, uid, gid):
     write_owned(path, text, uid, gid)
 
 
+THEME_SCRIPT_NAME = "Home Lab theme"
+INJECTOR_CONFIG = "Jellyfin.Plugin.JavaScriptInjector.xml"
+SCRIPT_SRC_RE = re.compile(r"^https://cdn\.jsdelivr\.net/[A-Za-z0-9@._/-]+\.js$")
+
+
+def set_theme_script(cfg_dir, script, uid, gid):
+    """A theme's script, as one entry named "Home Lab theme" in the JavaScript Injector plugin's settings.
+    The entry is a tiny loader (so no external-URL setting is needed); other people's entries are kept."""
+    conf_dir = safe_dir(cfg_dir, ["data", "plugins", "configurations"], uid, gid)
+    path = conf_dir / INJECTOR_CONFIG
+    entry = ""
+    if script:
+        src, brand = str(script.get("src") or ""), str(script.get("brand") or "")
+        if not SCRIPT_SRC_RE.match(src) or not re.match(r"^[A-Za-z0-9 ._-]{0,30}$", brand):
+            refuse("bad theme script")
+        loader = ("(function () {\n  if (window.__homelabTheme) return;\n  window.__homelabTheme = true;\n"
+                  "  var s = document.createElement('script');\n  s.src = %s;\n  s.dataset.brand = %s;\n"
+                  "  document.head.appendChild(s);\n})();" % (json.dumps(src), json.dumps(brand)))
+        entry = ("    <CustomJavaScriptEntry>\n      <Name>%s</Name>\n      <Script>%s</Script>\n      <Enabled>true</Enabled>\n"
+                 "      <RequiresAuthentication>false</RequiresAuthentication>\n    </CustomJavaScriptEntry>\n"
+                 % (THEME_SCRIPT_NAME, xml_escape(loader)))
+    ours = re.compile(r"[ \t]*<CustomJavaScriptEntry>\s*<Name>" + re.escape(THEME_SCRIPT_NAME) + r"</Name>.*?</CustomJavaScriptEntry>\n?", re.S)
+    if path.exists() and not path.is_symlink():
+        text = ours.sub("", path.read_text(errors="replace"))
+        if entry:
+            if re.search(r"<CustomJavaScripts\s*/>", text):
+                text = re.sub(r"<CustomJavaScripts\s*/>", "<CustomJavaScripts>\n" + entry + "  </CustomJavaScripts>", text, count=1)
+            elif "<CustomJavaScripts>" in text:
+                text = text.replace("<CustomJavaScripts>\n", "<CustomJavaScripts>\n" + entry, 1) if "<CustomJavaScripts>\n" in text \
+                    else text.replace("<CustomJavaScripts>", "<CustomJavaScripts>\n" + entry, 1)
+            else:
+                text = text.replace("</PluginConfiguration>", "  <CustomJavaScripts>\n" + entry + "  </CustomJavaScripts>\n</PluginConfiguration>", 1)
+    else:
+        if not entry:
+            return
+        text = ('<?xml version="1.0" encoding="utf-8"?>\n<PluginConfiguration xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
+                'xmlns:xsd="http://www.w3.org/2001/XMLSchema">\n  <CustomJavaScripts>\n' + entry + "  </CustomJavaScripts>\n</PluginConfiguration>\n")
+    write_owned(path, text, uid, gid)
+
+
 def add_repositories(cfg_dir, repos, uid, gid):
     """Plugin repositories in system.xml, so the plugins keep updating from Jellyfin's own catalog."""
     path = cfg_dir / "system.xml"
@@ -1178,6 +1218,7 @@ def cmd_extras(args):
                 todo.append(dep)
         i += 1
     css = ""
+    script = None  # a theme's own script, loaded through the JavaScript Injector plugin
     theme_id = want.get("theme") or ""
     if theme_id:
         theme = next((t for t in ext["themes"] if t["id"] == theme_id), None)
@@ -1187,6 +1228,15 @@ def cmd_extras(args):
         if not variant:
             refuse("unknown theme variant")
         css = variant["css"]
+        script = theme.get("script")
+        for dep in theme.get("requires") or []:
+            if dep not in plugins:
+                refuse("unknown plugin")
+            if dep not in todo:
+                todo.append(dep)
+                for dep2 in plugins[dep].get("requires") or []:
+                    if dep2 not in todo:
+                        todo.append(dep2)
     addons = [str(x) for x in want.get("addons") or []]
     by_addon = {a["id"]: a for a in ext.get("addons") or []}
     if any(x not in by_addon for x in addons):
@@ -1290,6 +1340,7 @@ def cmd_extras(args):
         print("#installed\t%s %s" % (p["name"], best["version"]))
 
     set_theme_css(cfg_dir, css, uid, gid)
+    set_theme_script(cfg_dir, script, uid, gid)
     if used_repos:
         add_repositories(cfg_dir, used_repos, uid, gid)
     state = {"plugins": ours, "theme": theme_id, "variant": want.get("variant") or "", "addons": addons}
