@@ -330,8 +330,12 @@ install_docker() {
 # ------------------------------------------------------------- source ----
 fetch_source() {
   SRC=""
-  local here
-  here="$(cd "$(dirname "${BASH_SOURCE[0]:-}")" 2>/dev/null && pwd || true)"
+  local here=""
+  # only a copy of the installer next to its own source installs from there; piped in (curl | bash, homelab update)
+  # it always downloads the asked-for version, whatever folder it happens to run in
+  if [ -f "${BASH_SOURCE[0]:-}" ]; then
+    here="$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd || true)"
+  fi
   if [ -n "$here" ] && [ -f "$here/server/main.py" ] && [ -f "$here/lib/helper" ]; then
     SRC="$here"
     say "Installing from $SRC"

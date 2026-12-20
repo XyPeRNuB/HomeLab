@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Fixed: `homelab update --ref X` (and the piped installer) could install the folder it was started in instead of
+  downloading the asked-for version
+
 - GPU video conversion: media apps get the server's GPU; Jellyfin's hardware transcoding (VAAPI) is switched on for
   exactly the formats the GPU reports. Existing installs get it with Update
 - The store window says where your data folder is inside the app (e.g. `/data` in Jellyfin)
