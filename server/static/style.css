@@ -1024,3 +1024,11 @@ img.brand-mark { background: none; box-shadow: none; border-radius: 9px; object-
   .apps-store-btn { display: none !important; }
 }
 .chips:empty { display: none; }
+/* scrolling dialogs: only the body scrolls; the dialog itself never does (flex children need min-height: 0) */
+.store-modal[open], .un-modal[open] { overflow: hidden; }
+.store-modal .modal-b, .un-modal .modal-b { min-height: 0; overscroll-behavior: contain; }
+.modal-h, .modal-f { flex: none; }
+/* the hidden checkbox of a switch must stay inside the switch, or a dialog grows to fit it and jumps when tapped */
+.switch { position: relative; }
+.switch input { left: 0; top: 0; }
+.xbar { position: relative; }

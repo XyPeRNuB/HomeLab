@@ -270,6 +270,7 @@ python3 -m venv .venv && .venv/bin/pip install fastapi uvicorn
 python3 scripts/check-catalog.py            # catalog structure (add --images to ask the registries)
 tests/install/test-distros.sh debian:13     # install + API checks in a fresh container (needs Docker)
 tests/install/store-e2e.sh                  # App Store end to end in Docker-in-Docker
+tests/ui/run.sh                             # every page and control at desktop and phone size (Playwright)
 ```
 
 No build step: the page is plain HTML, CSS and JavaScript in `server/static`. See
