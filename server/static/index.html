@@ -91,6 +91,13 @@
   <span class="live sm-live" id="conn-m"><i></i><span>Live</span></span>
 </div>
 <div class="scrim" id="scrim"></div>
+<nav class="tabbar" aria-label="Pages">
+  <a href="#overview" data-tab="overview"><svg class="ic"><use href="#i-dashboard"/></svg><span>Overview</span></a>
+  <a href="#apps" data-tab="apps"><svg class="ic"><use href="#i-package"/></svg><span>Apps</span></a>
+  <a href="#store" data-tab="store"><svg class="ic"><use href="#i-store"/></svg><span>Store</span></a>
+  <a href="#network" data-tab="network"><svg class="ic"><use href="#i-activity"/></svg><span>Network</span></a>
+  <button type="button" data-tab="more" id="tab-more" aria-label="More pages"><svg class="ic"><use href="#i-menu"/></svg><span>More</span></button>
+</nav>
 
 <div class="shell">
   <aside class="sidebar" id="sidebar" aria-label="Menu">
@@ -101,32 +108,35 @@
     <button class="ibtn rail-toggle" id="rail-toggle" aria-label="Collapse the sidebar" data-tip="Collapse"><svg class="ic"><use href="#i-sidebar"/></svg></button>
     <button class="search-btn" data-palette aria-label="Search apps, pages and actions"><svg class="ic sm"><use href="#i-search"/></svg><span>Search…</span><kbd>Ctrl K</kbd></button>
     <nav class="nav" aria-label="Pages">
+      <div class="nav-lbl">Monitor</div>
       <div class="grp" data-grp="overview">
-        <button class="grp-h" data-nav="overview" aria-expanded="false" aria-controls="sub-overview"><svg class="ic"><use href="#i-dashboard"/></svg><span>Overview</span><kbd>1</kbd><svg class="ic chev"><use href="#i-chev"/></svg></button>
+        <button class="grp-h" data-nav="overview" aria-expanded="false" aria-controls="sub-overview"><svg class="ic"><use href="#i-dashboard"/></svg><span>Overview</span><svg class="ic chev"><use href="#i-chev"/></svg></button>
         <div class="sub" id="sub-overview"><div>
           <a href="#overview" data-jump="perf"><svg class="ic sm"><use href="#i-chart"/></svg><span>Performance</span></a>
           <a href="#overview" data-jump="proc"><svg class="ic sm"><use href="#i-cpu"/></svg><span>Processor</span></a>
           <a href="#overview" data-jump="storage-card"><svg class="ic sm"><use href="#i-drive"/></svg><span>Memory &amp; storage</span></a>
         </div></div>
       </div>
+      <a class="grp-h solo" href="#network" data-nav="network"><svg class="ic"><use href="#i-activity"/></svg><span>Network</span></a>
+      <a class="grp-h solo" href="#logs" data-nav="logs"><svg class="ic"><use href="#i-terminal"/></svg><span>Logs</span></a>
+      <div class="nav-lbl">Manage</div>
       <div class="grp" data-grp="apps">
-        <button class="grp-h" data-nav="apps" aria-expanded="false" aria-controls="sub-apps"><svg class="ic"><use href="#i-package"/></svg><span>Apps</span><em id="nav-apps"></em><kbd>2</kbd><svg class="ic chev"><use href="#i-chev"/></svg></button>
+        <button class="grp-h" data-nav="apps" aria-expanded="false" aria-controls="sub-apps"><svg class="ic"><use href="#i-package"/></svg><span>Apps</span><em id="nav-apps"></em><svg class="ic chev"><use href="#i-chev"/></svg></button>
         <div class="sub" id="sub-apps"><div>
           <a href="#store" data-view="store" class="sub-store"><svg class="ic sm"><use href="#i-grid"/></svg><span>App Store</span><small id="nav-store-n"></small></a>
           <div id="nav-app-list"></div>
         </div></div>
       </div>
       <div class="grp" data-grp="actions">
-        <button class="grp-h" data-nav="actions" aria-expanded="false" aria-controls="sub-actions"><svg class="ic"><use href="#i-wrench"/></svg><span>Actions</span><kbd>3</kbd><svg class="ic chev"><use href="#i-chev"/></svg></button>
+        <button class="grp-h" data-nav="actions" aria-expanded="false" aria-controls="sub-actions"><svg class="ic"><use href="#i-wrench"/></svg><span>Actions</span><svg class="ic chev"><use href="#i-chev"/></svg></button>
         <div class="sub" id="sub-actions"><div>
           <a href="#actions" data-jump="services-card"><svg class="ic sm"><use href="#i-server"/></svg><span>Services</span></a>
           <a href="#actions" data-jump="tasks-card"><svg class="ic sm"><use href="#i-zap"/></svg><span>Tasks</span></a>
           <a href="#actions" data-jump="power-card"><svg class="ic sm"><use href="#i-power"/></svg><span>Power</span></a>
         </div></div>
       </div>
-      <a class="grp-h solo" href="#network" data-nav="network"><svg class="ic"><use href="#i-activity"/></svg><span>Network</span><kbd>4</kbd></a>
-      <a class="grp-h solo" href="#logs" data-nav="logs"><svg class="ic"><use href="#i-terminal"/></svg><span>Logs</span><kbd>5</kbd></a>
-      <a class="grp-h solo" href="#settings" data-nav="settings"><svg class="ic"><use href="#i-settings"/></svg><span>Settings</span><kbd>6</kbd></a>
+      <div class="nav-lbl">System</div>
+      <a class="grp-h solo" href="#settings" data-nav="settings"><svg class="ic"><use href="#i-settings"/></svg><span>Settings</span></a>
     </nav>
     <div class="native-box" id="native-box" hidden>
       <span class="native-route" id="native-route"><svg class="ic sm"><use href="#i-wifi"/></svg><span>Connected</span></span>
@@ -236,7 +246,7 @@
             <button class="on" data-filter="all">All</button><button data-filter="active">Running</button><button data-filter="inactive">Stopped</button>
           </div>
         </div>
-        <a class="btn primary" href="#store"><svg class="ic sm"><use href="#i-grid"/></svg>App Store</a>
+        <a class="btn primary apps-store-btn" href="#store"><svg class="ic sm"><use href="#i-grid"/></svg>App Store</a>
       </div>
       <div class="card list" id="apps-list"></div>
     </section>

@@ -973,3 +973,54 @@ img.brand-mark { background: none; box-shadow: none; border-radius: 9px; object-
 .un-type b { color: var(--bad); font-weight: 600; }
 .btn.ghost.danger { color: var(--bad); }
 @media (max-width: 560px) { .top-r .clock { display: none; } }
+
+/* ---- navigation v2: grouped sidebar, bottom tab bar on phones and tablets ---- */
+.nav kbd { display: none; }
+.nav-lbl { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--text-3); padding: 14px 10px 6px; }
+.nav-lbl:first-child { padding-top: 2px; }
+.ok-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--good); margin-right: 8px; vertical-align: 1px; }
+.tabbar { display: none; }
+@media (max-width: 960px) {
+  .tabbar {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed; left: 0; right: 0; bottom: 0; z-index: 25;
+    padding: 6px max(6px, env(safe-area-inset-right, 0px)) calc(6px + env(safe-area-inset-bottom, 0px)) max(6px, env(safe-area-inset-left, 0px));
+    background: rgba(12, 12, 15, .94); backdrop-filter: blur(14px); border-top: 1px solid var(--line);
+  }
+  .tabbar a, .tabbar button {
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px; border-radius: 10px;
+    color: var(--text-3); text-decoration: none; background: none; border: 0; font: 500 11px/1.1 var(--sans); cursor: pointer;
+    -webkit-tap-highlight-color: transparent; transition: color .15s, background-color .15s;
+  }
+  .tabbar .ic { width: 22px; height: 22px; stroke-width: 1.8; }
+  .tabbar .on { color: var(--text); }
+  .tabbar .on .ic { color: var(--accent); stroke-width: 2.1; }
+  .tabbar a:active, .tabbar button:active { background: var(--card-2); }
+  .main { padding-bottom: calc(96px + env(safe-area-inset-bottom, 0px)); }
+  .toast { bottom: calc(80px + env(safe-area-inset-bottom, 0px)) !important; }
+  .mbar #menu-open { display: none; }
+}
+
+/* ---- phones: app header actions as a tidy grid, metric captions under the number ---- */
+@media (max-width: 560px) {
+  .av-head { padding: 18px; gap: 14px; }
+  .av-head .avatar { width: 52px; height: 52px; border-radius: 13px; }
+  .av-title { min-width: 0; }
+  .av-title h1 { font-size: 21px; }
+  .av-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; width: 100%; }
+  .av-acts .btn { width: 100%; height: 44px; padding: 0 10px; font-size: 14px; min-width: 0; }
+  .av-acts .btn.primary:first-child { grid-column: 1 / -1; }
+  .av-acts .btn:last-child:nth-child(even) { grid-column: 1 / -1; }
+  .g-c { flex-direction: column; align-items: flex-start; gap: 4px; }
+  .g-cap { white-space: normal; }
+  .top h1 { font-size: 22px; }
+  .tile { padding: 14px 14px 0; }
+}
+@media (max-width: 560px) {
+  /* store categories: one row you swipe, instead of a wall of chips */
+  .cats { flex-wrap: nowrap; overflow-x: auto; margin-inline: -16px; padding: 2px 16px 6px; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 85%, transparent); mask-image: linear-gradient(90deg, #000 85%, transparent); }
+  .cats::-webkit-scrollbar { display: none; }
+  .cats .cat { flex: none; }
+  .top { margin-bottom: 14px; }
+  .apps-store-btn { display: none !important; }
+}
+.chips:empty { display: none; }

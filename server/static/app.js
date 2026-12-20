@@ -22,6 +22,7 @@ const fmtBits = (bps, d = 1) => {
   return `${bps.toFixed(i === 0 || bps >= 100 ? 0 : d)} ${u[i]}`
 }
 const fmtRate = (bytesPerSec) => fmtBits(bytesPerSec * 8)
+const fmtDiskRate = (b) => `${fmtBytes(b)}/s` // disks are measured in bytes (MB/s)
 const fmtUptime = (s) => {
   const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60)
   return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`
@@ -597,14 +598,13 @@ function setHeader() {
   const [title, sub] = PAGES[view] || ['', '']
   let t = title, s = sub
   if (view === 'overview') {
-    const hr = new Date().getHours()
-    t = hr < 5 ? 'Good night' : hr < 12 ? 'Good morning' : hr < 18 ? 'Good afternoon' : 'Good evening'
+    t = sys?.host || 'Overview'
     if (!online) s = '<span class="bad">Can’t reach the server.</span> Retrying every few seconds…'
     else if (apps.length) {
       const failed = apps.filter((a) => a.state === 'failed').length
-      s = (failed ? `<span class="bad">${failed} app${failed > 1 ? 's' : ''} failed</span> · ` : 'All systems normal · ') +
-        `${apps.filter((a) => a.state === 'active').length} of ${apps.length} apps running`
-    } else s = sys ? 'All systems normal · no apps yet: try the App Store' : ''
+      s = (failed ? `<span class="bad">${failed} app${failed > 1 ? 's' : ''} failed</span> · ` : '<span class="ok-dot"></span>All systems operational') +
+        (failed ? `${apps.filter((a) => a.state === 'active').length} of ${apps.length} apps running` : '')
+    } else s = sys ? '<span class="ok-dot"></span>All systems operational · no apps yet: try the App Store' : ''
   }
   if (view === 'apps') s = apps.length ? `${apps.length} app${apps.length > 1 ? 's' : ''} · ${apps.filter((a) => a.state === 'active').length} running` : 'Nothing installed yet'
   if (view === 'store') {
@@ -825,7 +825,7 @@ function renderAppView(d) {
     $('#av-mem').innerHTML = `${esc(num)}<small>${esc(unit)}</small>`
     $('#av-mem-cap').textContent = `${memShare.toFixed(1)}% of RAM`
     $('#av-mem-sub').textContent = u.peak ? `peak ${fmtBytes(u.peak)}` : 'memory in use'
-    $('#av-io').innerHTML = u.readRate == null ? '—' : `<span class="nv" title="read">${icon('down', 'sm')}${esc(fmtRate(u.readRate))}</span><span class="nv" title="written">${icon('up', 'sm')}${esc(fmtRate(u.writeRate))}</span>`
+    $('#av-io').innerHTML = u.readRate == null ? '—' : `<span class="nv" title="read">${icon('down', 'sm')}${esc(fmtDiskRate(u.readRate))}</span><span class="nv" title="written">${icon('up', 'sm')}${esc(fmtDiskRate(u.writeRate))}</span>`
     $('#av-io-sub').textContent = `${fmtBytes(u.rd)} read · ${fmtBytes(u.wr)} written`
     $('#av-pids').textContent = u.pids ?? '–'
     $('#av-pids-sub').textContent = info.mainPid ? `main PID ${info.mainPid}` : info.restarts != null ? `${info.restarts} restart${info.restarts === 1 ? '' : 's'}` : 'running'
@@ -1711,7 +1711,10 @@ function markNav() {
   $$('.grp-h').forEach((h) => h.classList.toggle('on', h.dataset.nav === cur))
   $$('#nav-app-list a').forEach((a) => a.classList.toggle('on', view === 'app' && a.dataset.app === viewApp))
   $('.sub-store').classList.toggle('on', view === 'store')
+  const tab = view === 'app' ? 'apps' : ['overview', 'apps', 'store', 'network'].includes(view) ? view : 'more'
+  document.querySelectorAll('.tabbar [data-tab]').forEach((t) => t.classList.toggle('on', t.dataset.tab === tab))
 }
+document.getElementById('tab-more').addEventListener('click', () => openDrawer())
 
 let viewTimer = null
 function showView(v) {
