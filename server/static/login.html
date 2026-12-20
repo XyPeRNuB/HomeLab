@@ -11,9 +11,9 @@
 <style>
 @font-face { font-family: 'Inter'; src: url('/static/Inter.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
 :root {
-  --bg: #0a0b0f; --card: #12141a; --card-3: #1d2029; --line: rgba(255, 255, 255, .07); --line-2: rgba(255, 255, 255, .12);
-  --text: #eceef3; --text-2: #a7acba; --text-3: #8a8f9e;
-  --accent: #8b8aff; --bad: #ff6b6b; --good: #2fbf86;
+  --bg: #09090b; --card: #111114; --card-3: #1a1a1f; --line: rgba(255, 255, 255, .068); --line-2: rgba(255, 255, 255, .11);
+  --text: #ededf0; --text-2: #a1a1aa; --text-3: #7a7a85;
+  --accent: #8584ff; --accent-2: #5f5ce6; --bad: #f87171; --good: #34d399;
   --ease: cubic-bezier(.2, .8, .2, 1);
   color-scheme: dark;
 }
@@ -21,34 +21,33 @@
 html, body { margin: 0; min-height: 100%; }
 body {
   min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px;
-  background: radial-gradient(60% 50% at 50% 0%, rgba(139, 138, 255, .16), transparent 70%), radial-gradient(50% 40% at 85% 100%, rgba(0, 168, 136, .08), transparent 70%), var(--bg);
+  background: radial-gradient(900px 360px at 50% -160px, rgba(95, 92, 230, .1), transparent 70%), var(--bg);
   color: var(--text); font: 15px/1.5 Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased;
 }
 main { width: 100%; max-width: 380px; }
 .card {
-  position: relative; padding: 34px 28px 26px; border-radius: 22px; border: 1px solid var(--line);
-  background: radial-gradient(120% 70% at 50% 0%, rgba(139, 138, 255, .10), transparent 60%), var(--card);
-  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, .7);
+  position: relative; padding: 32px 28px 24px; border-radius: 14px; border: 1px solid var(--line);
+  background: var(--card); box-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 24px 60px -30px rgba(0, 0, 0, .8);
 }
-.logo { position: relative; width: 92px; height: 92px; margin: 0 auto 18px; display: grid; place-items: center; }
+.logo { position: relative; width: 72px; height: 72px; margin: 0 auto 16px; display: grid; place-items: center; }
 .logo svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.logo .track { fill: none; stroke: rgba(255, 255, 255, .06); stroke-width: 4; }
-.logo .arc { fill: none; stroke: var(--accent); stroke-width: 4; stroke-linecap: round; stroke-dasharray: 72 100;
-  transform: rotate(-90deg); transform-origin: 50px 50px; filter: drop-shadow(0 0 6px rgba(139, 138, 255, .75));
-  animation: sweep 1.2s var(--ease) both; }
-.logo.busy .arc { animation: spin 1s linear infinite; stroke-dasharray: 30 100; }
+.logo .track { fill: none; stroke: transparent; stroke-width: 3; }
+.logo .arc { fill: none; stroke: transparent; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 30 100;
+  transform: rotate(-90deg); transform-origin: 50px 50px; }
+.logo.busy .track { stroke: rgba(255, 255, 255, .06); }
+.logo.busy .arc { stroke: var(--accent); animation: spin 1s linear infinite; }
 @keyframes sweep { from { stroke-dasharray: 0 100; } }
 @keyframes spin { to { transform: rotate(270deg); } }
-.logo img { width: 58px; height: 58px; border-radius: 15px; }
-h1 { margin: 0; text-align: center; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+.logo img { width: 52px; height: 52px; border-radius: 13px; }
+h1 { margin: 0; text-align: center; font-size: 21px; font-weight: 650; letter-spacing: -.02em; }
 .sub { margin: 4px 0 24px; text-align: center; color: var(--text-2); font-size: 14px; }
 label.f { display: block; margin-bottom: 14px; }
-label.f span { display: block; margin-bottom: 6px; color: var(--text-3); font-size: 11.5px; font-weight: 700; letter-spacing: .14em; text-transform: uppercase; }
+label.f span { display: block; margin-bottom: 6px; color: var(--text-2); font-size: 13px; font-weight: 550; }
 input[type=text], input[type=password] {
-  width: 100%; height: 46px; padding: 0 14px; border-radius: 12px; border: 1px solid var(--line-2); background: var(--card-3);
+  width: 100%; height: 44px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--line-2); background: var(--card-3);
   color: var(--text); font: inherit; outline: none; transition: border-color .2s, box-shadow .2s;
 }
-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(139, 138, 255, .25); }
+input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(133, 132, 255, .18); }
 .pw { position: relative; }
 .pw input { padding-right: 48px; }
 .eye { position: absolute; right: 4px; top: 4px; width: 38px; height: 38px; border: 0; border-radius: 9px; background: none; color: var(--text-3); cursor: pointer; display: grid; place-items: center; }
@@ -58,12 +57,12 @@ input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(139, 138, 
 .remember input { position: absolute; opacity: 0; pointer-events: none; }
 .remember .sw { flex: none; width: 38px; height: 22px; border-radius: 99px; background: var(--card-3); border: 1px solid var(--line-2); position: relative; transition: background .2s, border-color .2s; }
 .remember .sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--text-3); transition: transform .25s var(--ease), background .2s; }
-.remember input:checked + .sw { background: var(--accent); border-color: var(--accent); }
+.remember input:checked + .sw { background: var(--accent-2); border-color: var(--accent-2); }
 .remember input:checked + .sw::after { transform: translateX(16px); background: #fff; }
 .remember input:focus-visible + .sw { box-shadow: 0 0 0 3px rgba(139, 138, 255, .35); }
 button.go {
-  width: 100%; height: 48px; border: 0; border-radius: 12px; cursor: pointer; font: inherit; font-weight: 650; color: #fff;
-  background: linear-gradient(180deg, #9d9cff, #7473ee); box-shadow: 0 10px 30px -10px rgba(139, 138, 255, .8);
+  width: 100%; height: 44px; border: 0; border-radius: 9px; cursor: pointer; font: inherit; font-weight: 600; color: #fff;
+  background: var(--accent-2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12);
   transition: transform .15s, filter .2s;
 }
 button.go:hover { filter: brightness(1.08); }

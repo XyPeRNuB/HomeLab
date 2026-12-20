@@ -280,7 +280,7 @@
         <article class="card speed" style="--s: var(--s-down)">
           <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-down"/></svg></span><span class="tile-t">Download now</span></div>
           <div class="g-body">
-            <div class="gauge big" id="g-nw-rx"><div class="g-c"><span class="g-v" id="nw-rx">–</span><span class="g-cap">1 KB/s – 1 GB/s</span></div></div>
+            <div class="gauge big" id="g-nw-rx"><div class="g-c"><span class="g-v" id="nw-rx">–</span><span class="g-cap">scale 1 Kbps – 1 Gbps</span></div></div>
             <dl class="g-stats" id="nw-rx-stats"></dl>
           </div>
           <canvas class="spark tall" id="nw-sp-rx" aria-hidden="true"></canvas>
@@ -288,7 +288,7 @@
         <article class="card speed" style="--s: var(--s-up)">
           <div class="tile-h"><span class="tile-ic"><svg class="ic"><use href="#i-up"/></svg></span><span class="tile-t">Upload now</span></div>
           <div class="g-body">
-            <div class="gauge big" id="g-nw-tx"><div class="g-c"><span class="g-v" id="nw-tx">–</span><span class="g-cap">1 KB/s – 1 GB/s</span></div></div>
+            <div class="gauge big" id="g-nw-tx"><div class="g-c"><span class="g-v" id="nw-tx">–</span><span class="g-cap">scale 1 Kbps – 1 Gbps</span></div></div>
             <dl class="g-stats" id="nw-tx-stats"></dl>
           </div>
           <canvas class="spark tall" id="nw-sp-tx" aria-hidden="true"></canvas>
@@ -401,6 +401,13 @@
     <button class="ibtn" id="logs-close" aria-label="Close" data-tip="Close"><svg class="ic"><use href="#i-x"/></svg></button>
   </div>
   <pre id="logs-body"></pre>
+</dialog>
+
+<dialog id="un-dlg" class="modal un-modal" aria-labelledby="un-title">
+  <div class="modal-h"><span class="modal-ic bad"><svg class="ic"><use href="#i-trash"/></svg></span><div class="sd-t"><h3 id="un-title">Uninstall</h3><small class="muted" id="un-sub"></small></div><span class="spacer"></span>
+    <button class="ibtn" id="un-close" aria-label="Close" data-tip="Close"><svg class="ic"><use href="#i-x"/></svg></button></div>
+  <div class="modal-b" id="un-body"></div>
+  <div class="modal-f" id="un-foot"></div>
 </dialog>
 
 <dialog id="confirm-dlg" class="modal" aria-labelledby="cf-title">

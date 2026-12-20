@@ -13,7 +13,15 @@ const fmtBytes = (b, d = 1) => {
   while (Math.abs(b) >= 1024 && i < u.length - 1) { b /= 1024; i++ }
   return `${b.toFixed(i < 2 ? 0 : d)} ${u[i]}`
 }
-const fmtRate = (b) => `${fmtBytes(b)}/s`
+// speeds in bits per second (1 Mbps = 1,000,000 bits/s), the way hosting providers and ISPs quote them
+const fmtBits = (bps, d = 1) => {
+  if (bps == null || isNaN(bps)) return '—'
+  const u = ['bps', 'Kbps', 'Mbps', 'Gbps', 'Tbps']
+  let i = 0
+  while (Math.abs(bps) >= 1000 && i < u.length - 1) { bps /= 1000; i++ }
+  return `${bps.toFixed(i === 0 || bps >= 100 ? 0 : d)} ${u[i]}`
+}
+const fmtRate = (bytesPerSec) => fmtBits(bytesPerSec * 8)
 const fmtUptime = (s) => {
   const d = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60)
   return d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m`
@@ -78,37 +86,26 @@ const badge = (cls, text) => `<span class="badge ${cls}"><i></i>${esc(text)}</sp
 const meterBar = (pct, cls = '', color = '') => `<div class="meter ${cls}"><i style="width:${clamp(pct).toFixed(1)}%${color ? `;--c:${color}` : ''}"></i></div>`
 const level = (v, warn, bad) => (v >= bad ? 'bad' : v >= warn ? 'warn' : '')
 
-// Round gauge: a glowing ring inside a tick scale. The SVG is built once per element; later calls only
-// move the arc (CSS animates it) and light the ticks up to the value. pct is 0–100.
-const GAUGE_TICKS = 40
+// Meter: a slim bar under the value (replaces the old ring gauges). Built once per element; later calls
+// only move the fill, which CSS animates. pct is 0–100, null for "no reading".
 function gauge(el, pct, color) {
   if (!el) return
-  let svg = el.querySelector(':scope > svg.g-svg')
-  const fresh = !svg
-  if (fresh) {
-    const ticks = Array.from({ length: GAUGE_TICKS }, (_, i) => {
-      const a = (i / GAUGE_TICKS) * Math.PI * 2 - Math.PI / 2, c = Math.cos(a), sn = Math.sin(a)
-      return `<line x1="${(60 + 54 * c).toFixed(2)}" y1="${(60 + 54 * sn).toFixed(2)}" x2="${(60 + 58.5 * c).toFixed(2)}" y2="${(60 + 58.5 * sn).toFixed(2)}"/>`
-    }).join('')
-    el.insertAdjacentHTML('afterbegin', `<svg class="g-svg" viewBox="0 0 120 120" aria-hidden="true"><g class="g-ticks">${ticks}</g>` +
-      '<circle class="g-track" cx="60" cy="60" r="45"/><circle class="g-arc" cx="60" cy="60" r="45" pathLength="100"/></svg>')
-    svg = el.firstElementChild
+  let bar = el.querySelector(':scope > .g-bar')
+  if (!bar) {
+    el.insertAdjacentHTML('beforeend', '<div class="g-bar" aria-hidden="true"><i></i></div>')
+    bar = el.lastElementChild
   }
   const p = pct == null || Number.isNaN(pct) ? 0 : clamp(pct)
   if (color) el.style.setProperty('--g', color)
   el.classList.toggle('empty', pct == null)
-  const arc = svg.querySelector('.g-arc')
-  const set = () => { arc.style.strokeDasharray = `${p.toFixed(2)} 100` }
-  if (fresh && !still()) { arc.style.strokeDasharray = '0 100'; requestAnimationFrame(() => requestAnimationFrame(set)) } else set()
-  const lit = Math.round((p / 100) * GAUGE_TICKS)
-  svg.querySelectorAll('.g-ticks line').forEach((t, i) => t.classList.toggle('on', i < lit))
+  bar.firstElementChild.style.width = `${p.toFixed(1)}%`
 }
-// A row of small gauges (Memory & storage). Kept in place between polls so the arcs animate instead of redrawing.
+// Memory & storage: one row per item (name, detail, percent, bar). Kept in place so the bars animate.
 function gaugeGrid(box, items) {
   const keys = items.map((it) => it.key).join('|')
   if (box.dataset.keys !== keys) {
     box.dataset.keys = keys
-    box.innerHTML = items.map(() => '<div class="mg"><div class="gauge sm"><div class="g-c"><span class="g-v"></span></div></div><div class="mg-t"></div><div class="mg-s"></div></div>').join('')
+    box.innerHTML = items.map(() => '<div class="mg"><div class="mg-row"><span class="mg-t"></span><span class="mg-s"></span><span class="g-v"></span></div><div class="gauge sm"></div></div>').join('')
   }
   items.forEach((it, i) => {
     const m = box.children[i]
@@ -119,13 +116,12 @@ function gaugeGrid(box, items) {
     m.title = it.title || ''
   })
 }
-// Two-colour ring: how a total splits into download and upload
+// How a total splits into download and upload: one bar, two colours
 const splitRing = ([rx, tx]) => {
-  const all = rx + tx, a = all ? (rx / all) * 100 : 0, gap = all && rx && tx ? 1.5 : 0
-  const arc = (cls, len, off) => (len > gap ? `<circle class="${cls}" cx="30" cy="30" r="24" pathLength="100" stroke-dasharray="${(len - gap).toFixed(2)} 100" stroke-dashoffset="${(-off).toFixed(2)}"/>` : '')
-  return `<div class="split" title="${all ? `${a.toFixed(0)}% download · ${(100 - a).toFixed(0)}% upload` : 'nothing yet'}"><svg viewBox="0 0 60 60" aria-hidden="true">` +
-    `<circle class="s-track" cx="30" cy="30" r="24"/>${all ? arc('s-rx', a, 0) + arc('s-tx', 100 - a, a) : ''}</svg>` +
-    `<span><b>${all ? `${a.toFixed(0)}<small>%</small>` : '–'}</b>${all ? '<i>down</i>' : ''}</span></div>`
+  const all = rx + tx, a = all ? (rx / all) * 100 : 0
+  return `<div class="split" title="${all ? `${a.toFixed(0)}% download · ${(100 - a).toFixed(0)}% upload` : 'nothing yet'}">` +
+    `<div class="split-bar">${all ? `<i class="s-rx" style="width:${a.toFixed(1)}%"></i><i class="s-tx" style="width:${(100 - a).toFixed(1)}%"></i>` : ''}</div>` +
+    `<span>${all ? `${a.toFixed(0)}% down · ${(100 - a).toFixed(0)}% up` : 'No traffic yet'}</span></div>`
 }
 const gStats = (rows) => rows.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join('')
 const levelColor = (v, warn, bad, base) => cssVar(v >= bad ? '--bad' : v >= warn ? '--warn' : base)
@@ -257,7 +253,7 @@ function drawChart(id, hover = charts[id]?.hover ?? null) {
   for (const s of st.series) {
     const ys = s.cols.map(yOf)
     const g = ctx.createLinearGradient(0, T, 0, T + ph)
-    g.addColorStop(0, rgba(s.color, 0.22)); g.addColorStop(1, rgba(s.color, 0))
+    g.addColorStop(0, rgba(s.color, 0.12)); g.addColorStop(1, rgba(s.color, 0))
     ctx.beginPath(); tracePath(ctx, xs, ys, T + ph); ctx.fillStyle = g; ctx.fill()
   }
   for (const s of st.series) {
@@ -375,6 +371,12 @@ function bytesTop(peak, min = 4096) {
   while (peak / unit >= 1000 && unit < 1024 ** 4) unit *= 1024
   return Math.max((m.find((x) => x * unit >= peak * 1.1) ?? 1000) * unit, min)
 }
+// a round top for a speed axis in bits per second: 1, 2, 4 or 8 × a power of ten, so quarters stay round
+function bitsTop(peak, min = 8000) {
+  const want = Math.max(peak * 1.1, min)
+  const p = 10 ** Math.floor(Math.log10(want))
+  return ([1, 2, 4, 8, 10].find((m) => m * p >= want) ?? 10) * p
+}
 const fmtAxisBytes = (v) => (v === 0 ? '0' : fmtBytes(v, v >= 1024 ** 2 && v % 1024 ** 2 ? 1 : 0))
 const peakOf = (...arrs) => Math.max(0, ...arrs.flat().filter((v) => v != null))
 
@@ -387,13 +389,13 @@ const OVERVIEW_CHARTS = {
   },
   'ch-net': (t0, t1, n) => {
     const rx = bucket(series(), 'rx', t0, t1, n), tx = bucket(series(), 'tx', t0, t1, n)
-    const top = bytesTop(peakOf(rx, tx))
-    return { top, step: top / 4, fmt: fmtRate, fmtAxis: (v) => (v === 0 ? '0' : `${fmtAxisBytes(v)}/s`),
+    const top = bitsTop(peakOf(rx, tx) * 8) / 8
+    return { top, step: top / 4, fmt: fmtRate, fmtAxis: (v) => (v === 0 ? '0' : fmtBits(v * 8, 1).replace('.0 ', ' ')),
       series: [{ label: 'Download', color: cssVar('--s-down'), cols: rx }, { label: 'Upload', color: cssVar('--s-up'), cols: tx }] }
   },
 }
 
-// A glowing line with a soft fill, ending in a dot at the latest value; `more` adds extra lines on the same scale.
+// A line with a soft fill, ending in a dot at the latest value; `more` adds extra lines on the same scale.
 function drawSpark(c, st) {
   if (!c || !c.offsetParent) return
   const { ctx, w, h } = prepCanvas(c)
@@ -403,7 +405,7 @@ function drawSpark(c, st) {
     const xs = Array.from({ length: n }, (_, k) => 3 + (k * (w - 10)) / Math.max(1, n - 1))
     const ys = line.cols.map(yOf)
     const g = ctx.createLinearGradient(0, 0, 0, h)
-    g.addColorStop(0, rgba(line.color, i ? 0.16 : 0.34)); g.addColorStop(1, rgba(line.color, 0))
+    g.addColorStop(0, rgba(line.color, i ? 0.08 : 0.18)); g.addColorStop(1, rgba(line.color, 0))
     ctx.beginPath(); tracePath(ctx, xs, ys, h); ctx.fillStyle = g; ctx.fill()
     glowLine(ctx, xs, ys, line.color, 1.8)
     endDot(ctx, xs, ys, line.color, 3)
@@ -411,7 +413,6 @@ function drawSpark(c, st) {
 }
 function glowLine(ctx, xs, ys, color, width) {
   ctx.save()
-  ctx.shadowColor = rgba(color, 0.7); ctx.shadowBlur = 10
   ctx.beginPath(); tracePath(ctx, xs, ys); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke()
   ctx.restore()
 }
@@ -420,8 +421,7 @@ function endDot(ctx, xs, ys, color, r) {
   while (i >= 0 && ys[i] == null) i--
   if (i < 0) return
   ctx.save()
-  ctx.beginPath(); ctx.arc(xs[i], ys[i], r * 2.4, 0, Math.PI * 2); ctx.fillStyle = rgba(color, 0.22); ctx.fill()
-  ctx.shadowColor = color; ctx.shadowBlur = 8
+  ctx.beginPath(); ctx.arc(xs[i], ys[i], r + 2, 0, Math.PI * 2); ctx.fillStyle = cssVar('--card'); ctx.fill()
   ctx.beginPath(); ctx.arc(xs[i], ys[i], r, 0, Math.PI * 2); ctx.fillStyle = color; ctx.fill()
   ctx.restore()
 }
@@ -773,7 +773,8 @@ function renderAppHead(a) {
       if (!a.noStop) acts.push(`<button class="btn danger" data-act="stop" data-id="${esc(a.id)}" ${dis}>${icon('stop', 'sm')}Stop</button>`)
     } else acts.push(`<button class="btn primary" data-act="start" data-id="${esc(a.id)}" ${dis}>${icon('play', 'sm')}Start</button>`)
   }
-  if (a.store) acts.push(`<button class="btn ghost" data-store-open="${esc(a.id)}">${icon('grid', 'sm')}Update or remove</button>`)
+  if (a.store) acts.push(`<button class="btn ghost" data-store-open="${esc(a.id)}">${icon('grid', 'sm')}Update</button>`)
+  if (!a.noStop) acts.push(`<button class="btn ghost danger" data-uninstall="${esc(a.id)}">${icon('trash', 'sm')}Uninstall</button>`)
   const tags = [badge(cls, label), `<span class="badge plain">${a.store ? 'App Store' : a.kind === 'docker' ? 'Docker' : 'Service'}</span>`]
   const health = a.info?.health
   if (health) tags.push(badge(health === 'healthy' ? 'good' : health === 'starting' ? 'warn' : 'bad', `Health: ${health}`))
@@ -1028,7 +1029,7 @@ document.addEventListener('change', (e) => {
 })
 
 // ---- themes and plugins offered with an app (Jellyfin): toggle bars in its store window ----
-const JOB_VERB = { install: 'Installing', update: 'Updating', remove: 'Removing', extras: 'Applying themes and plugins' }
+const JOB_VERB = { install: 'Installing', update: 'Updating', remove: 'Removing', extras: 'Applying themes and plugins', uninstall: 'Uninstalling' }
 const storeExtras = {}, extrasPick = {}
 const pickOf = (sel) => ({ theme: sel?.theme || '', variant: sel?.variant || '', addons: new Set(sel?.addons || []), plugins: new Set(sel?.plugins || []) })
 async function loadExtras(id) {
@@ -1117,6 +1118,111 @@ document.addEventListener('change', (e) => {
   if (el.checked) set.add(id); else set.delete(id)
   renderStoreDialog()
 })
+
+// ---- uninstall any app: just the app (settings kept) or clean (every trace), from its page or the store ----
+let unOpen = null, unPlan = null, unMode = 'keep', unJob = null
+async function openUninstall(id) {
+  unOpen = id; unPlan = null; unMode = 'keep'; unJob = null
+  renderUninstall()
+  if (!$('#un-dlg').open) $('#un-dlg').showModal()
+  try { unPlan = await getJSON(`/api/apps/${encodeURIComponent(id)}/uninstall`) } catch (e) { unPlan = { refuse: e.message } }
+  if (unOpen === id) renderUninstall()
+}
+const PKG_TOOL = { debian: 'apt', arch: 'pacman', fedora: 'dnf', rhel: 'dnf', suse: 'zypper' }
+function renderUninstall() {
+  const p = unPlan, name = p?.app?.name || unOpen
+  $('#un-title').textContent = `Uninstall ${name}`
+  const job = unJob && jobs.find((j) => j.id === unJob)
+  const out = []
+  if (!p) out.push(`<p class="muted un-load"><span class="spin" aria-hidden="true"></span> Checking what ${esc(name)} left on the server…</p>`)
+  else if (p.refuse) out.push(`<div class="msg warn">${icon('alert')}<span>${esc(p.refuse)}</span></div>`)
+  else {
+    const facts = []
+    if (p.kind === 'systemd') {
+      $('#un-sub').textContent = p.package ? `Installed with ${PKG_TOOL[p.family] || 'the package manager'}` : 'Service set up by hand'
+      if (p.package) facts.push(['Package', `<code>${esc(p.package)}</code>${p.version ? ` <span class="muted">${esc(p.version)}</span>` : ''}`])
+      const others = (p.packages || []).filter((x) => x !== p.package), libs = others.filter((x) => /^lib|-common$|^ocl-/.test(x)), main = others.filter((x) => !libs.includes(x))
+      if (others.length) facts.push(['Also removes', main.map((x) => `<code>${esc(x)}</code>`).join(' ') + (libs.length ? ` <span class="muted" title="${esc(libs.join(', '))}">${main.length ? '+ ' : ''}${libs.length} ${libs.length === 1 ? 'library' : 'libraries'} nothing else uses</span>` : '')])
+      facts.push(['Service', `<code>${esc(p.unit)}</code>`])
+    } else if (p.kind === 'docker') {
+      $('#un-sub').textContent = 'Docker container'
+      facts.push(['Container', `<code>${esc(p.container)}</code>`])
+      if (p.image) facts.push(['Image', `<code>${esc(p.image)}</code>`])
+      if (p.compose) facts.push(['Started by', `Docker Compose <code>${esc(p.compose)}</code>`])
+    } else {
+      $('#un-sub').textContent = 'Installed from the App Store'
+    }
+    if (facts.length) out.push(`<dl class="un-facts">${facts.map(([k, v]) => `<div><dt>${esc(k)}</dt><dd>${v}</dd></div>`).join('')}</dl>`)
+    const keepText = p.kind === 'systemd' ? 'Removes the program. Its settings and data stay on the server, so installing it again picks up where you left off.'
+      : p.kind === 'docker' ? 'Removes the container. Its settings folders, volumes and image stay, so running it again picks up where you left off.'
+      : 'Removes the app. Its settings stay, so installing it again from the App Store picks up where you left off.'
+    const traces = []
+    if (p.kind === 'systemd') {
+      for (const x of p.paths || []) traces.push(`<li><code>${esc(x.path)}</code>${x.size != null ? `<span>${esc(fmtBytes(x.size))}</span>` : ''}</li>`)
+      if (p.user) traces.push(`<li>System user <code>${esc(p.user)}</code></li>`)
+    } else if (p.kind === 'docker') {
+      for (const b of (p.binds || []).filter((b) => b.own)) traces.push(`<li><code>${esc(b.path)}</code><span>${esc(b.dest)}</span></li>`)
+      for (const v of p.volumes || []) traces.push(`<li>Volume <code>${esc(v)}</code></li>`)
+      if (p.image) traces.push(`<li>Image <code>${esc(p.image)}</code></li>`)
+    } else for (const x of p.paths || []) traces.push(`<li><code>${esc(x.path)}</code></li>`)
+    const kept = (p.binds || []).filter((b) => !b.own)
+    const opt = (mode, title, text, extra = '') => `<label class="un-opt${unMode === mode ? ' on' : ''}${mode === 'clean' ? ' danger' : ''}">
+      <input type="radio" name="un-mode" value="${mode}" ${unMode === mode ? 'checked' : ''} ${job ? 'disabled' : ''}>
+      <span class="un-radio" aria-hidden="true"></span><span class="un-t"><b>${title}</b><small>${text}</small>${extra}</span></label>`
+    out.push(`<div class="un-opts">${opt('keep', 'Uninstall the app', esc(keepText))}${opt('clean', 'Clean uninstall',
+      'Removes the app and every trace it left: settings, data, cache and logs. This can’t be undone.',
+      traces.length ? `<ul class="un-list">${traces.join('')}</ul>` : '<em>Nothing else of it was found on the server.</em>')}</div>`)
+    out.push(`<p class="un-note">${icon('shield', 'sm')}<span>Your media and shared folders are never touched${kept.length ? `; this also leaves ${kept.map((b) => `<code>${esc(b.path)}</code>`).join(', ')} alone` : ''}.</span></p>`)
+    if (unMode === 'clean' && !job) out.push(`<label class="lbl un-type"><span>Type <b>${esc(name)}</b> to confirm</span><input class="field" id="un-word" autocomplete="off" spellcheck="false"></label>`)
+  }
+  if (job) {
+    const st = job.state === 'running' ? '<span class="spin" aria-hidden="true"></span>' : job.state === 'done' ? icon('check') : icon('alert')
+    out.push(`<div class="job ${job.state}"><div class="job-h">${st}<b>${job.state === 'running' ? 'Uninstalling…' : job.state === 'done' ? 'Done' : 'Failed'}</b></div><pre class="job-log">${esc(job.log.join('\n'))}</pre></div>`)
+  }
+  const typed = $('#un-word')?.value || ''
+  setSub('#un-body', out.join(''))
+  if ($('#un-word') && typed) $('#un-word').value = typed
+  const pre = $('#un-body .job-log'); if (pre) pre.scrollTop = pre.scrollHeight
+  const btns = []
+  if (job && job.state !== 'running') btns.push(`<button class="btn primary" data-un="done">${job.state === 'done' ? 'Done' : 'Close'}</button>`)
+  else if (!job) {
+    btns.push('<button class="btn ghost" data-un="cancel">Cancel</button>')
+    if (p && !p.refuse) btns.push(`<button class="btn danger solid" data-un="go">${icon('trash', 'sm')}${unMode === 'clean' ? 'Clean uninstall' : 'Uninstall'}</button>`)
+  }
+  setSub('#un-foot', btns.join(''))
+}
+document.addEventListener('change', (e) => {
+  if (e.target.name !== 'un-mode') return
+  unMode = e.target.value
+  renderUninstall()
+  $('#un-word')?.focus()
+})
+document.addEventListener('click', async (e) => {
+  const open = e.target.closest('[data-uninstall]')
+  if (open) return openUninstall(open.dataset.uninstall)
+  const b = e.target.closest('[data-un]')
+  if (!b) return
+  if (b.dataset.un === 'cancel') return $('#un-dlg').close()
+  if (b.dataset.un === 'done') {
+    const ok = jobs.find((j) => j.id === unJob)?.state === 'done'
+    $('#un-dlg').close()
+    if (ok) { safe(loadApps); safe(loadStore); location.hash = 'apps' }
+    return
+  }
+  const name = unPlan?.app?.name || unOpen
+  if (unMode === 'clean' && ($('#un-word')?.value || '').trim().toLowerCase() !== name.toLowerCase()) {
+    $('#un-word')?.focus()
+    return toast(`Type ${name} to confirm the clean uninstall`, true)
+  }
+  try {
+    b.disabled = true
+    const r = await post(`/api/apps/${encodeURIComponent(unOpen)}/uninstall`, { mode: unMode })
+    unJob = r.job
+    jobSeen.set(r.job, 'shown')
+    await loadJobs()
+  } catch (er) { b.disabled = false; toast(er.message, true) }
+})
+$('#un-close').addEventListener('click', () => $('#un-dlg').close())
 
 let storeOpen = null
 function openStoreApp(id) {
@@ -1249,8 +1355,8 @@ async function storeAction(action) {
     const ok = await confirmBox({ title: `Remove ${a.name}?`, text: `The ${a.name} program is removed from the server. Files you made with it aren’t touched, and you can install it again any time.`, button: 'Remove', ic: 'trash' })
     if (!ok) return
   } else if (action === 'remove') {
-    const keep = await confirmBox({ title: `Remove ${a.name}?`, text: 'The app is removed. Its settings stay in /var/lib/homelab/apps, so installing it again picks up where you left off. Your shared data folder is never touched.', button: 'Remove', ic: 'trash' })
-    if (!keep) return
+    $('#store-dlg').close()
+    return openUninstall(a.id)
   }
   try {
     const r = await post(`/api/store/${encodeURIComponent(a.id)}/${action}`, body)
@@ -1273,12 +1379,13 @@ async function loadJobs() {
     if (prev === 'running' && j.state !== 'running') {
       const a = storeData?.apps.find((x) => x.id === j.app)
       const name = a ? a.name : j.app
-      toast(j.state === 'done' ? `${name}: ${{ install: 'installed', update: 'update finished', extras: 'themes and plugins applied' }[j.action] || 'removed'}` : `${name}: ${j.action === 'extras' ? 'themes and plugins' : j.action} failed`, j.state !== 'done')
+      toast(j.state === 'done' ? `${name}: ${{ install: 'installed', update: 'update finished', extras: 'themes and plugins applied', uninstall: 'uninstalled' }[j.action] || 'removed'}` : `${name}: ${j.action === 'extras' ? 'themes and plugins' : j.action} failed`, j.state !== 'done')
       safe(loadStore); safe(loadApps)
     }
     jobSeen.set(`${j.id}:state`, j.state)
   }
   if ($('#store-dlg').open) renderStoreDialog()
+  if ($('#un-dlg').open) renderUninstall()
   if (view === 'store') renderStore()
   setTimeout(() => safe(loadJobs), running.length ? 1500 : 10000)
 }
@@ -1393,9 +1500,9 @@ async function loadNetwork() {
   if (view !== 'network') return
   const mins = Math.max(1, Math.round((netLive.at(-1).t - netLive[0].t) / 60))
   for (const [k, i, color] of [['rx', 0, '--s-down'], ['tx', 1, '--s-up']]) {
-    // speedometer on a log scale: 1 KB/s at the start, 1 GB/s (beyond gigabit Ethernet) at the top
-    const v = d.now[k]
-    gauge($(`#g-nw-${k}`), v > 1000 ? ((Math.log10(v) - 3) / 6) * 100 : 0, cssVar(color))
+    // bar on a log scale of bits per second: 1 Kbps at the start, 1 Gbps (gigabit Ethernet) at the end
+    const v = d.now[k], bits = v * 8
+    gauge($(`#g-nw-${k}`), bits > 1000 ? ((Math.log10(bits) - 3) / 6) * 100 : 0, cssVar(color))
     $(`#nw-${k}`).innerHTML = speedHtml(v)
     const vals = netLive.map((p) => p[k])
     $(`#nw-${k}-stats`).innerHTML = gStats([[`Peak ${mins} min`, esc(fmtRate(Math.max(0, ...vals)))],

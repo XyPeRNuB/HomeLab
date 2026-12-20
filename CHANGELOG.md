@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Uninstall any app from its page, including apps that were on the server before Home Lab (distro packages
+  behind a service, Docker containers): "Uninstall the app" keeps its settings, "Clean uninstall" removes
+  every trace (settings, data, cache, logs, volumes, image, service user) after you type its name. Media
+  and shared folders are never touched; core system packages and SSH/Docker/Home Lab are refused. The App
+  Store's Remove uses the same window
+- New look: flat, quieter design. Slim bars instead of the ring gauges, no glow, calmer colours, a cleaner
+  sign-in page; details become rows on phones
+- Network speeds are shown in bits per second (Kbps, Mbps, Gbps); data amounts stay in bytes (MB, GB)
+
 - Jellyfin themes & plugins in the App Store: 13 themes with previews, 2 icon packs and 26 plugins from
   awesome-jellyfin as on/off switches, plus a one-click Recommended set. Plugins come from their own
   repositories in the build for your Jellyfin version (checksum checked), with what they need; change
@@ -10,9 +19,8 @@
 - Sign-in page for browsers with "Stay signed in for 30 days" (renewed while you use it), Sign out and
   Sign out everywhere; changing a password signs that login out of other browsers. The apps and scripts
   keep using HTTP Basic
-- Round gauges on the overview (CPU, memory, temperature), Memory & storage and app pages; glowing graph
-  lines that end in a dot at the latest value
-- Network page: speedometers for live download and upload, and download/upload split rings on the totals
+- Graph lines end in a dot at the latest value; Network page shows live download and upload with their
+  1-minute peak and average, and how each total splits into download and upload
 
 ## 1.0.0
 

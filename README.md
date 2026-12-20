@@ -78,7 +78,12 @@ that turn yellow or red when something needs you.
 
 **Apps** · every service and container you care about with status, uptime and memory. Click
 one for its own page: live CPU and RAM charts, disk activity, processes, details, memory
-breakdown, live logs, and Open, Restart, Stop or Start.
+breakdown, live logs, and Open, Restart, Stop or Start. **Uninstall** works for every app, also ones that
+were on the server before Home Lab (a distro package behind a service, or a Docker container): *Uninstall
+the app* removes the program and keeps its settings for next time; *Clean uninstall* also removes its
+settings, data, cache, logs, volumes, image and service user. The window lists exactly what goes first,
+asks you to type the app's name for a clean uninstall, and never touches media or shared folders. Home Lab
+won't remove core system packages or anything the server needs to run (SSH, Docker, Home Lab itself).
 
 **App Store** · 70 self-hosted apps in 13 categories, searchable, each with its own logo. One click installs the app in
 Docker with its folders, owner, time zone, generated passwords and a free port, and tells you
@@ -90,7 +95,8 @@ Update and remove are one click too; settings survive a reinstall. Plus 12
 boot, show in Apps, jump to their logs. Your own task buttons (a backup, a sync). Restart or shut
 down the server, with a typed confirmation.
 
-**Network** · like Swizzin's network widget, and then some: live download and upload speed,
+**Network** · like Swizzin's network widget, and then some: live download and upload speed (in Mbps,
+like hosting providers quote it),
 traffic today, this month, last month and since install, a 30-day chart, a monthly table and
 every interface with its addresses.
 

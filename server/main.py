@@ -689,6 +689,125 @@ def api_apps():
     return [app_status(a) for a in all_apps()]
 
 
+# ------------------------------------------------------------ uninstall ----
+# Every app can be uninstalled from its page: "keep" removes the program and leaves its settings for next
+# time; "clean" removes everything it kept on the server. Shared/media folders are never touched.
+MEDIA_DESTS = re.compile(r"^/(data|media|downloads?|music|movies|tv|shows|books|photos|pictures|videos?|mnt|srv|storage|share)(/|$)", re.I)
+
+
+def docker_plan(a):
+    name = a["target"]
+    code, out, err = run(["docker", "inspect", name], timeout=30)
+    if code:
+        return {"kind": "docker", "container": name, "missing": True, "binds": [], "volumes": []}
+    info = json.loads(out)[0]
+    labels = (info.get("Config") or {}).get("Labels") or {}
+    data_dir = CFG.store["dataDir"]
+    binds, volumes = [], []
+    for m in info.get("Mounts") or []:
+        if m.get("Type") == "volume" and m.get("Name"):
+            volumes.append(m["Name"])
+        elif m.get("Type") == "bind":
+            src, dest = m.get("Source", ""), m.get("Destination", "")
+            parts = [x.lower() for x in src.split("/")]
+            own = (name.lower() in parts or a["id"] in parts) and not MEDIA_DESTS.match(dest) and not (
+                src == data_dir or src.startswith(data_dir.rstrip("/") + "/") or data_dir.startswith(src.rstrip("/") + "/"))
+            binds.append({"path": src, "dest": dest, "own": own})
+    return {"kind": "docker", "container": name, "image": (info.get("Config") or {}).get("Image"), "binds": binds, "volumes": volumes,
+            "compose": labels.get("com.docker.compose.project.working_dir") or labels.get("com.docker.compose.project")}
+
+
+def uninstall_plan(a):
+    if a.get("store"):
+        return {"kind": "store", "paths": [{"path": str(STATE / "apps" / a["id"]), "size": None}]}
+    if a.get("noStop") or a["target"] in ("homelab", "docker"):
+        return {"kind": a["kind"], "refuse": f"{a['name']} keeps the server running, so Home Lab won't uninstall it"}
+    if a["kind"] == "docker":
+        return docker_plan(a)
+    try:
+        return json.loads(helper("appremove", "plan", a["id"], timeout=120))
+    except HTTPException as e:
+        return {"kind": "systemd", "refuse": e.detail}
+
+
+@app.get("/api/apps/{app_id}/uninstall")
+def api_uninstall_plan(app_id: str):
+    a = app_by_id(app_id)
+    if not a:
+        raise HTTPException(404, "unknown app")
+    return {"app": {"id": a["id"], "name": a["name"]}, **uninstall_plan(a)}
+
+
+def uninstall_job(job, a, clean):
+    if a.get("store"):
+        return remove_job(job, CATALOG[a["id"]], clean)
+    if a["kind"] == "systemd":
+        cmd = [*([] if os.environ.get("HOMELAB_DEV_NO_SUDO") else ["sudo", "-n"]), HELPER, "appremove", "run", a["id"], "clean" if clean else "keep"]
+        if not _pkg_lock.acquire(blocking=False):
+            job_log(job, "Waiting for another install to finish…")
+            _pkg_lock.acquire()
+        try:
+            code = run_streaming(job, cmd, timeout=3600)
+        finally:
+            _pkg_lock.release()
+        CFG.reload()
+        if code:
+            raise RuntimeError("see the messages above" if code != 124 else "it took too long")
+        return
+    plan = docker_plan(a)
+    name = a["target"]
+    if not plan.get("missing"):
+        job_log(job, f"Removing the container {name}…")
+        code, out, err = run(["docker", "rm", "-f", *(["-v"] if clean else []), name], timeout=120)
+        if code:
+            raise RuntimeError((err or out).strip()[-400:])
+        if plan.get("compose"):
+            job_log(job, f"It was started by Docker Compose ({plan['compose']}); that file is left as it is, so don't run it again unless you want the app back.")
+    if clean:
+        for v in plan.get("volumes") or []:
+            c2, o2, e2 = run(["docker", "volume", "rm", v], timeout=120)
+            job_log(job, f"Deleted the volume {v}" if not c2 else f"Kept the volume {v} (another container uses it)")
+        if plan.get("image"):
+            c2, _, _ = run(["docker", "image", "rm", plan["image"]], timeout=120)
+            job_log(job, f"Deleted the image {plan['image']}" if not c2 else f"Kept the image {plan['image']} (another container uses it)")
+        own = [b["path"] for b in plan.get("binds") or [] if b["own"]]
+        if own:
+            out = helper("appremove", "paths", a["id"], input=json.dumps(own), timeout=600)
+            for line in out.splitlines():
+                kind, _, rest = line.partition("\t")
+                job_log(job, ("Deleted " if kind == "#deleted" else "Kept ") + rest.replace("\t", " – "))
+        for b in plan.get("binds") or []:
+            if not b["own"]:
+                job_log(job, f"Left {b['path']} alone (shared or media folder)")
+    else:
+        job_log(job, "Its settings, volumes and image are kept.")
+    helper("appremove", "forget", a["id"])
+    CFG.reload()
+    job_log(job, "Uninstalled.")
+
+
+@app.post("/api/apps/{app_id}/uninstall")
+async def api_uninstall(app_id: str, request: Request):
+    need_header(request)
+    a = app_by_id(app_id)
+    if not a:
+        raise HTTPException(404, "unknown app")
+    body = {}
+    try:
+        body = await request.json()
+    except Exception:
+        pass
+    mode = body.get("mode")
+    if mode not in ("keep", "clean"):
+        raise HTTPException(400, "choose keep or clean")
+    plan = uninstall_plan(a)
+    if plan.get("refuse"):
+        raise HTTPException(400, plan["refuse"])
+    if a.get("store") and not docker_ok():
+        raise HTTPException(400, "Docker isn't running")
+    return {"job": start_job(app_id, "uninstall", uninstall_job, a, mode == "clean")["id"]}
+
+
 @app.post("/api/apps/{app_id}/{action}")
 def api_app_action(app_id: str, action: str, request: Request):
     need_header(request)

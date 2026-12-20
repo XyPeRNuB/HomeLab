@@ -11,6 +11,7 @@ may run as root (sudo rule written by the installer), and it only does these:
                                          and its starting settings files (values as JSON on stdin);
                                          --login also writes the login into settings that already exist
   helper rmappdata APP_ID                delete a store app's folders
+  helper appremove plan|run|forget|paths APP_ID [keep|clean]   uninstall an app that was there before Home Lab
   helper extras APP_ID VERSION           a store app's theme and plugins (choice as JSON on stdin; app stopped)
   helper user set NAME                   password hash on stdin
   helper user remove NAME
@@ -621,6 +622,297 @@ def cmd_tool(args):
     print(f"{t['name']} was removed.")
 
 
+# ---------------------------------------------------------- uninstall ----
+# Apps that were on the server before Home Lab (shown in Apps from the config): a distro package behind a
+# systemd service, or a Docker container. "keep" removes the program and leaves its settings for next time;
+# "clean" also removes its settings, data, cache, logs and service user. Shared/media folders are never touched.
+CLEAN_ROOTS = ("/etc/", "/var/lib/", "/var/cache/", "/var/log/", "/opt/", "/home/", "/root/", "/srv/", "/usr/local/")
+NEVER_CLEAN = {"/etc", "/var/lib", "/var/cache", "/var/log", "/opt", "/home", "/root", "/srv", "/usr/local", "/usr", "/var",
+               "/etc/systemd", "/etc/systemd/system", "/var/lib/homelab", "/etc/homelab", "/opt/homelab", "/var/lib/docker",
+               "/var/lib/systemd", "/var/log/journal", "/etc/ssh", "/etc/sudoers.d", "/etc/apt", "/etc/pacman.d"}
+SAFE_NAME_RE = re.compile(r"^[a-z0-9][a-z0-9._+-]{1,60}$")
+# nothing inside these is ever an app's own leftover
+NEVER_UNDER = ("/var/lib/homelab", "/etc/homelab", "/opt/homelab", "/var/lib/docker", "/var/lib/containerd", "/var/lib/systemd",
+               "/var/lib/dpkg", "/var/lib/apt", "/var/lib/pacman", "/var/lib/rpm", "/var/lib/dnf", "/etc/systemd", "/etc/ssh",
+               "/etc/sudoers.d", "/etc/apt", "/etc/pacman.d", "/etc/ssl", "/etc/pki", "/var/log/journal", "/var/cache/apt")
+
+
+def app_entry(app_id):
+    if not APP_ID_RE.match(app_id):
+        refuse("bad app id")
+    a = next((x for x in load().get("apps") or [] if x.get("id") == app_id), None)
+    if not a:
+        refuse("that app isn't in Home Lab's list (apps from the App Store are removed from the store)")
+    return a
+
+
+def unit_props(unit):
+    keys = ["FragmentPath", "User", "DynamicUser", "StateDirectory", "CacheDirectory", "LogsDirectory", "ConfigurationDirectory",
+            "DropInPaths", "WorkingDirectory", "UnitFileState"]
+    r = subprocess.run([SYSTEMCTL, "show", unit + ".service", "-p", ",".join(keys)], capture_output=True, text=True, timeout=30)
+    props = {}
+    for line in r.stdout.splitlines():
+        k, _, v = line.partition("=")
+        props[k] = v.strip()
+    return props
+
+
+def pkg_owner(fam, path):
+    if not path:
+        return None
+    if fam == "debian":
+        code, out = q(["dpkg-query", "-S", path])
+        if code == 0:
+            return out.split(":", 1)[0].split(",")[0].strip()
+        # usr-merge: the package may list /lib/systemd/... for a unit found in /usr/lib/systemd/...
+        if path.startswith("/usr/lib/"):
+            code, out = q(["dpkg-query", "-S", path[4:]])
+            if code == 0:
+                return out.split(":", 1)[0].split(",")[0].strip()
+        return None
+    if fam == "arch":
+        code, out = q(["pacman", "-Qqo", path])
+        return out.strip().splitlines()[0] if code == 0 and out.strip() else None
+    if fam in ("fedora", "rhel", "suse"):
+        code, out = q(["rpm", "-qf", "--qf", "%{NAME}\\n", path])
+        return out.strip().splitlines()[0] if code == 0 and out.strip() and "not owned" not in out else None
+    return None
+
+
+def deb_fields(pkg, fmt):
+    return q(["dpkg-query", "-W", "-f=" + fmt, pkg])[1]
+
+
+def pkg_removal(fam, pkg):
+    """(packages that go, refusal reason or None). Includes the package's own helpers nothing else needs
+    (jellyfin-server takes jellyfin, jellyfin-web, jellyfin-ffmpeg), never anything the system needs."""
+    if fam == "debian":
+        def removed(extra):
+            code, out = q(APT + ["-s", "remove", *extra, pkg])
+            if code:
+                return None
+            return [m.group(1).split(":")[0] for m in re.finditer(r"^Remv (\S+)", out, re.M)]
+        base = removed([])
+        if base is None:
+            return [], "apt can't plan removing it"
+        auto = set(removed(["--autoremove"]) or [])
+        todo = list(dict.fromkeys(base))
+        grew = True
+        while grew:  # add unneeded packages that the ones going depend on
+            grew = False
+            deps = set()
+            for p in todo:
+                text = deb_fields(p, "${Depends}, ${Pre-Depends}, ${Recommends}")
+                deps |= {d.strip().split(" ")[0].split(":")[0] for alt in text.split(",") for d in alt.split("|") if d.strip()}
+            for p in sorted(auto & deps):
+                if p not in todo:
+                    todo.append(p)
+                    grew = True
+        for p in todo:
+            pri, ess = (deb_fields(p, "${Priority} ${Essential}").split() + ["", ""])[:2]
+            if pri in ("required", "important") or ess == "yes":
+                return todo, f"{p} is part of the core system"
+        return todo, None
+    if fam == "arch":
+        code, out = q(["pacman", "-Rsp", "--print-format", "%n", pkg])
+        if code:
+            return [pkg], "other installed programs need it (" + out.strip().splitlines()[-1][:160] + ")"
+        names = [x for x in out.split() if SAFE_NAME_RE.match(x)]
+        base = set(q(["pacman", "-Qqg", "base"])[1].split()) | {"base", "systemd", "glibc", "linux", "pacman", "sudo", "openssh"}
+        bad = [x for x in names if x in base]
+        return names, (f"{bad[0]} is part of the core system" if bad else None)
+    if fam in ("fedora", "rhel", "suse"):
+        code, out = q(["rpm", "-e", "--test", pkg])
+        if code:
+            return [pkg], "other installed programs need it (" + out.strip().splitlines()[-1][:160] + ")"
+        return [pkg], None
+    return [], "Home Lab doesn't know this Linux's package manager"
+
+
+def clean_path_ok(p, extra_forbidden=()):
+    """May a clean uninstall delete this folder? Only app folders under the usual places, never system ones,
+    never Home Lab's or the shared data folder, never a folder with something mounted inside."""
+    try:
+        real = os.path.realpath(p)
+    except OSError:
+        return None
+    if real != os.path.normpath(p) or not os.path.exists(real):
+        return None
+    if real in NEVER_CLEAN or real in FORBIDDEN_DATA or real in extra_forbidden or not real.startswith(CLEAN_ROOTS):
+        return None
+    if any(real == d or real.startswith(d + "/") for d in NEVER_UNDER):
+        return None
+    if real.count("/") < 3 and not real.startswith(("/etc/", "/opt/")):
+        return None  # /home/x, /srv/x: someone's whole home or data
+    if any(real == f or real.startswith(f.rstrip("/") + "/") or f.startswith(real + "/") for f in extra_forbidden):
+        return None  # the shared data folder, inside it, or a folder that contains it
+    if os.path.isdir(real):
+        for root, dirs, _ in os.walk(real):
+            for d in dirs:
+                if os.path.ismount(os.path.join(root, d)):
+                    return None
+    return real
+
+
+def path_size(p):
+    try:
+        out = subprocess.run(["du", "-sb", "--", p], capture_output=True, text=True, timeout=60).stdout
+        return int(out.split()[0])
+    except (ValueError, IndexError, subprocess.SubprocessError):
+        return None
+
+
+def systemd_plan(a):
+    unit = unit_name(a["target"])
+    if a.get("noStop") or PROTECTED.match(unit) or unit in ("homelab", "docker", "containerd", "ssh", "sshd", "systemd-networkd", "NetworkManager"):
+        return {"refuse": f"{unit} keeps the server running, so Home Lab won't uninstall it"}
+    fam, _ = os_family()
+    props = unit_props(unit)
+    frag = props.get("FragmentPath", "")
+    if not frag:
+        return {"refuse": f"there's no {unit} service on this server any more", "forgetOnly": True}
+    pkg = pkg_owner(fam, frag)
+    plan = {"kind": "systemd", "unit": unit, "family": fam, "unitFile": frag, "package": pkg, "packages": [], "paths": [], "user": None}
+    if pkg:
+        names, why = pkg_removal(fam, pkg)
+        plan["packages"] = names
+        if why:
+            plan["refuse"] = f"Home Lab won't remove {pkg}: {why}"
+        if fam == "debian":
+            plan["version"] = deb_fields(pkg, "${Version}").strip()
+    elif not frag.startswith("/etc/systemd/system/"):
+        return {"refuse": f"{unit} doesn't come from a package Home Lab can identify"}
+    # folders a clean uninstall removes
+    data_dir = store_settings(load())[0]
+    names = {unit} | set(plan["packages"])
+    user = props.get("User") or ""
+    if user and user != "root" and SAFE_NAME_RE.match(user):
+        import pwd
+        try:
+            pw = pwd.getpwnam(user)
+            if pw.pw_uid < 1000 and user in names | {unit.split("-")[0]}:
+                plan["user"] = user
+                names.add(user)
+                if pw.pw_dir and pw.pw_dir not in ("/", "/nonexistent"):
+                    plan["home"] = pw.pw_dir
+        except KeyError:
+            pass
+    cands = []
+    for key, root in (("StateDirectory", "/var/lib/"), ("CacheDirectory", "/var/cache/"), ("LogsDirectory", "/var/log/"), ("ConfigurationDirectory", "/etc/")):
+        cands += [root + d for d in props.get(key, "").split() if d and ".." not in d]
+    for n in sorted(names):
+        if SAFE_NAME_RE.match(n):
+            cands += [r + n for r in ("/etc/", "/var/lib/", "/var/cache/", "/var/log/", "/opt/")]
+    if plan.get("home"):
+        cands.append(plan["home"])
+    cands += [d for d in props.get("DropInPaths", "").split() if d.startswith("/etc/systemd/system/")]
+    cands.append(f"/etc/systemd/system/{unit}.service.d")
+    if not pkg:
+        cands.append(frag)
+    seen = set()
+    for c in cands:
+        if c.startswith("/etc/systemd/system/"):  # its overrides (and the unit file itself when no package owns it)
+            real = c if os.path.exists(c) and not os.path.islink(c) and os.path.realpath(c) == os.path.normpath(c) else None
+        else:
+            real = clean_path_ok(c, (data_dir,))
+        if real and real not in seen:
+            seen.add(real)
+            plan["paths"].append({"path": real, "size": path_size(real)})
+    # a folder inside another one on the list goes with it
+    plan["paths"] = [p for p in plan["paths"] if not any(p["path"].startswith(o["path"] + "/") for o in plan["paths"])]
+    return plan
+
+
+def cmd_appremove(args):
+    """helper appremove plan APP_ID              what uninstalling would do (JSON)
+       helper appremove run APP_ID keep|clean   uninstall a systemd app (package + service)
+       helper appremove forget APP_ID           take it off Home Lab's list
+       helper appremove paths APP_ID            delete a Docker app's folders (JSON list on stdin; clean uninstall)"""
+    if len(args) < 2 or args[0] not in ("plan", "run", "forget", "paths"):
+        refuse("usage: appremove plan|run|forget|paths APP_ID [keep|clean]")
+    a = app_entry(args[1])
+    if args[0] == "forget":
+        cfg = load()
+        cfg["apps"] = [x for x in cfg.get("apps") or [] if x.get("id") != a["id"]]
+        save(cfg)
+        return
+    if args[0] == "paths":
+        # a Docker app's own folders: the dashboard read them from `docker inspect`; checked again here
+        if a.get("kind") != "docker" or a.get("noStop"):
+            refuse("not a Docker app")
+        try:
+            paths = json.loads(sys.stdin.read() or "[]")
+        except ValueError:
+            refuse("bad list")
+        data_dir = store_settings(load())[0]
+        name = str(a.get("target", "")).lower()
+        for p in paths:
+            p = str(p)
+            real = clean_path_ok(p, (data_dir,))
+            parts = [x.lower() for x in real.split("/")] if real else []
+            if not real or not any(name == x or a["id"] == x for x in parts):
+                print(f"#kept\t{p}\tnot clearly this app's own folder")
+                continue
+            shutil.rmtree(real) if os.path.isdir(real) and not os.path.islink(real) else os.unlink(real)
+            print(f"#deleted\t{real}")
+        return
+    if a.get("kind") != "systemd":
+        refuse("Docker apps are uninstalled by the dashboard itself")
+    plan = systemd_plan(a)
+    if args[0] == "plan":
+        print(json.dumps(plan))
+        return
+    if len(args) != 3 or args[2] not in ("keep", "clean"):
+        refuse("say keep or clean")
+    clean = args[2] == "clean"
+    if plan.get("refuse"):
+        refuse(plan["refuse"])
+    unit = plan["unit"]
+    print(f"Stopping {unit} and turning it off at boot…")
+    sys.stdout.flush()
+    subprocess.run([SYSTEMCTL, "disable", "--now", unit + ".service"], capture_output=True, timeout=120)
+    fam = plan["family"]
+    pk = plan["packages"]
+    if pk:
+        print(("Removing " if not clean else "Removing (with its settings) ") + ", ".join(pk) + "…")
+        if fam == "debian":
+            sh(APT + ["-y", "purge" if clean else "remove", *pk])
+        elif fam == "arch":
+            sh(["pacman", "--noconfirm", "-Rns" if clean else "-Rs", plan["package"]])
+        elif fam in ("fedora", "rhel"):
+            sh(["dnf", "-y", "remove", plan["package"]])
+        elif fam == "suse":
+            sh(["zypper", "-n", "rm", "-u", plan["package"]])
+    else:
+        # a service someone wrote by hand: remove its unit file (its program files are left alone)
+        f = plan["unitFile"]
+        if f.startswith("/etc/systemd/system/") and os.path.isfile(f) and not os.path.islink(f):
+            os.unlink(f)
+            print(f"Removed {f}")
+    if clean:
+        for p in plan["paths"]:
+            real = p["path"]
+            if real.startswith("/etc/systemd/system/"):
+                ok = os.path.exists(real) and os.path.realpath(real) == real
+            else:
+                ok = clean_path_ok(real, (store_settings(load())[0],)) == real
+            if not ok:
+                continue
+            shutil.rmtree(real) if os.path.isdir(real) and not os.path.islink(real) else os.unlink(real)
+            print(f"Deleted {real}")
+        if plan.get("user"):
+            code, _ = q(["userdel", plan["user"]])
+            q(["groupdel", plan["user"]])
+            if code == 0:
+                print(f"Removed the system user {plan['user']}")
+    subprocess.run([SYSTEMCTL, "daemon-reload"], capture_output=True, timeout=60)
+    subprocess.run([SYSTEMCTL, "reset-failed", unit + ".service"], capture_output=True, timeout=60)
+    cfg = load()
+    cfg["apps"] = [x for x in cfg.get("apps") or [] if x.get("id") != a["id"]]
+    save(cfg)
+    print("Uninstalled." if not clean else "Uninstalled, with everything it kept on the server.")
+
+
 # ------------------------------------------------------------ extras ----
 # Themes and plugins for a store app (only Jellyfin so far), from server/extras/<app>.json (root-owned, ships
 # with Home Lab). Plugins come from their own repositories, verified against the repository's checksum.
@@ -962,7 +1254,7 @@ def cmd_extras(args):
 
 
 COMMANDS = {"service": cmd_service, "task": cmd_task, "power": cmd_power, "appdirs": cmd_appdirs, "rmappdata": cmd_rmappdata,
-            "user": cmd_user, "setting": cmd_setting, "pin": cmd_pin, "tool": cmd_tool, "extras": cmd_extras}
+            "user": cmd_user, "setting": cmd_setting, "pin": cmd_pin, "tool": cmd_tool, "extras": cmd_extras, "appremove": cmd_appremove}
 
 if __name__ == "__main__":
     if os.geteuid() != 0:
