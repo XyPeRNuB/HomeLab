@@ -2177,9 +2177,12 @@ async def relay_sync():
     global _relay_plan, _relay_errors
     tls = CFG.get("tls") or {}
     if not RELAY.ssl:
-        if not tls.get("cert") or not tls.get("key"):
+        # app windows show the browser the certificate of the address it uses for Home Lab
+        # (a reverse proxy's, set with `homelab windows-cert`), else Home Lab's own
+        cert, key = tls.get("windowsCert") or tls.get("cert"), tls.get("windowsKey") or tls.get("key")
+        if not cert or not key:
             return
-        RELAY.configure(tls["cert"], tls["key"], CFG.get("listen", "0.0.0.0"))
+        RELAY.configure(cert, key, CFG.get("listen", "0.0.0.0"))
     plan = await asyncio.to_thread(relay_plan)
     _relay_errors = await RELAY.sync({p: (h, port) for p, h, port, _ in plan.values()})
     _relay_busy.update(_relay_errors)

@@ -7,6 +7,8 @@
   sudo homelab edit              edit /etc/homelab/config.json, then check it and restart
   sudo homelab apply             check the config and restart (after editing it by hand)
   sudo homelab install-docker    install Docker for the App Store
+  sudo homelab windows-cert CERT KEY   the HTTPS certificate app windows use (e.g. your reverse proxy's)
+  sudo homelab windows-cert --default  back to Home Lab's own certificate
   sudo homelab update            update Home Lab to the latest version
   sudo homelab uninstall         remove Home Lab (add --purge to also delete settings and app data)
        homelab info [--json]     addresses, logins and certificate fingerprint
@@ -165,7 +167,7 @@ def fix_perms():
         gid = grp.getgrnam(SERVICE_USER).gr_gid
     except KeyError:
         return
-    for p in (ETC, CONFIG, TLS, TLS / "cert.pem", TLS / "key.pem"):
+    for p in (ETC, CONFIG, TLS, TLS / "cert.pem", TLS / "key.pem", TLS / "windows-cert.pem", TLS / "windows-key.pem"):
         if p.exists():
             os.chown(p, 0, gid)
             os.chmod(p, 0o750 if p.is_dir() else 0o640)
@@ -534,6 +536,43 @@ def installer(*flags):
     sys.exit(subprocess.call(["bash", str(script), *flags]))
 
 
+def cmd_windows_cert(args):
+    """App windows (the relay ports) should show the browser the same certificate as the address it uses for
+    Home Lab: when Home Lab is behind a reverse proxy (nginx, Caddy…), that proxy's certificate."""
+    need_root()
+    cfg = load() or die("not set up yet: run `sudo homelab setup`")
+    tls = cfg.setdefault("tls", {})
+    if args == ["--default"]:
+        tls.pop("windowsCert", None)
+        tls.pop("windowsKey", None)
+        for f in ("windows-cert.pem", "windows-key.pem"):
+            (TLS / f).unlink(missing_ok=True)
+        save(cfg)
+        restart()
+        print("App windows use Home Lab's own certificate again.")
+        return
+    if len(args) != 2:
+        die("usage: sudo homelab windows-cert CERT KEY   (or --default)")
+    cert, key = Path(args[0]), Path(args[1])
+    for p in (cert, key):
+        if not p.is_file():
+            die(f"{p} isn't a file")
+    import ssl
+    try:  # the pair must belong together, or every window would fail
+        ssl.create_default_context(ssl.Purpose.CLIENT_AUTH).load_cert_chain(str(cert), str(key))
+    except (ssl.SSLError, OSError) as e:
+        die(f"that certificate and key don't work together ({e})")
+    TLS.mkdir(mode=0o750, parents=True, exist_ok=True)
+    shutil.copyfile(cert, TLS / "windows-cert.pem")
+    shutil.copyfile(key, TLS / "windows-key.pem")
+    tls["windowsCert"] = str(TLS / "windows-cert.pem")
+    tls["windowsKey"] = str(TLS / "windows-key.pem")
+    save(cfg)
+    fp = out(["openssl", "x509", "-noout", "-fingerprint", "-sha256", "-in", str(cert)]).split("=", 1)[-1].strip()
+    restart()
+    print(f"App windows now use {cert} (SHA-256 {fp}). Run this again after that certificate is renewed.")
+
+
 def cmd_install_docker(args):
     installer("--docker-only")
 
@@ -557,7 +596,7 @@ def cmd_uninstall(args):
 
 COMMANDS = {"setup": cmd_setup, "passwd": cmd_passwd, "remove-user": cmd_remove_user, "apply": cmd_apply, "edit": cmd_edit,
             "info": cmd_info, "status": cmd_status, "version": cmd_version, "install-docker": cmd_install_docker,
-            "update": cmd_update, "uninstall": cmd_uninstall}
+            "update": cmd_update, "uninstall": cmd_uninstall, "windows-cert": cmd_windows_cert}
 
 if __name__ == "__main__":
     if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help", "help"):
