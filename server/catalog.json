@@ -3,6 +3,7 @@
  "apps": [
   {
    "id": "jellyfin",
+   "gpu": "jellyfin",
    "extras": "jellyfin",
    "name": "Jellyfin",
    "category": "Media",
@@ -27,6 +28,7 @@
   },
   {
    "id": "plex",
+   "gpu": true,
    "name": "Plex",
    "category": "Media",
    "description": "Popular media server with apps for every TV and phone.",
@@ -49,6 +51,7 @@
   },
   {
    "id": "emby",
+   "gpu": true,
    "name": "Emby",
    "category": "Media",
    "description": "Media server for movies, shows, music and live TV.",
@@ -138,6 +141,7 @@
   },
   {
    "id": "photoprism",
+   "gpu": true,
    "name": "PhotoPrism",
    "category": "Media",
    "description": "AI-powered photo library: browse, search and share your pictures.",
@@ -1286,6 +1290,7 @@
   },
   {
    "id": "handbrake",
+   "gpu": true,
    "name": "HandBrake",
    "category": "Utilities",
    "description": "Video converter, in a web page.",

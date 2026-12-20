@@ -12,6 +12,7 @@ may run as root (sudo rule written by the installer), and it only does these:
                                          --login also writes the login into settings that already exist
   helper rmappdata APP_ID                delete a store app's folders
   helper appremove plan|run|forget|paths APP_ID [keep|clean]   uninstall an app that was there before Home Lab
+  helper hwaccel APP_ID                  switch on GPU transcoding in Jellyfin (capabilities as JSON on stdin)
   helper extras APP_ID VERSION           a store app's theme and plugins (choice as JSON on stdin; app stopped)
   helper user set NAME                   password hash on stdin
   helper user remove NAME
@@ -913,6 +914,51 @@ def cmd_appremove(args):
     print("Uninstalled." if not clean else "Uninstalled, with everything it kept on the server.")
 
 
+# ------------------------------------------------------------ hwaccel ----
+HW_CODECS = {"h264", "hevc", "mpeg2video", "vc1", "vp8", "vp9", "av1"}
+
+
+def xml_set(text, tag, value):
+    """Set <Tag>value</Tag> (or <Tag />) in a flat XML settings file; add it if missing."""
+    new = f"<{tag}>{value}</{tag}>"
+    pat = re.compile(rf"<{tag}>.*?</{tag}>|<{tag}\s*/>", re.S)
+    if pat.search(text):
+        return pat.sub(lambda m: new, text, count=1)
+    return text.replace("</EncodingOptions>", f"  {new}\n</EncodingOptions>", 1)
+
+
+def cmd_hwaccel(args):
+    """helper hwaccel APP_ID   (JSON on stdin: {"device", "codecs", "hevc10", "vp910", "encode"})
+    Switch on VAAPI hardware transcoding in Jellyfin's encoding.xml. The app must be stopped."""
+    if len(args) != 1:
+        refuse("usage: hwaccel APP_ID")
+    spec = app_spec(args[0])
+    if spec.get("gpu") != "jellyfin":
+        refuse("only for Jellyfin")
+    try:
+        hw = json.loads(sys.stdin.read() or "{}")
+    except ValueError:
+        refuse("bad settings")
+    codecs = [str(x) for x in hw.get("codecs") or []]
+    if not set(codecs) <= HW_CODECS or not re.fullmatch(r"/dev/dri/renderD\d{3}", str(hw.get("device", ""))):
+        refuse("bad settings")
+    data_dir, puid, pgid = store_settings(load())
+    uid, gid = (int(x) for x in spec["owner"].split(":")) if spec.get("owner") else (puid, pgid)
+    cfg_dir = safe_dir(APPS_DATA / spec["id"], ["config"], uid, gid, create=False)
+    path = cfg_dir / "encoding.xml" if cfg_dir else None
+    if not path or not path.exists() or path.is_symlink():
+        refuse("Jellyfin hasn't written its settings yet")
+    text = path.read_text(errors="replace")
+    b = lambda v: "true" if v else "false"
+    for tag, value in (("HardwareAccelerationType", "vaapi"), ("VaapiDevice", hw["device"]),
+                       ("EnableHardwareEncoding", b(hw.get("encode"))), ("EnableDecodingColorDepth10Hevc", b(hw.get("hevc10"))),
+                       ("EnableDecodingColorDepth10Vp9", b(hw.get("vp910"))), ("AllowHevcEncoding", "false"), ("AllowAv1Encoding", "false")):
+        text = xml_set(text, tag, value)
+    text = xml_set(text, "HardwareDecodingCodecs", "\n" + "".join(f"    <string>{c}</string>\n" for c in codecs) + "  ")
+    write_owned(path, text, uid, gid)
+    print("#hwaccel\tvaapi\t" + ",".join(codecs))
+
+
 # ------------------------------------------------------------ extras ----
 # Themes and plugins for a store app (only Jellyfin so far), from server/extras/<app>.json (root-owned, ships
 # with Home Lab). Plugins come from their own repositories, verified against the repository's checksum.
@@ -1254,7 +1300,7 @@ def cmd_extras(args):
 
 
 COMMANDS = {"service": cmd_service, "task": cmd_task, "power": cmd_power, "appdirs": cmd_appdirs, "rmappdata": cmd_rmappdata,
-            "user": cmd_user, "setting": cmd_setting, "pin": cmd_pin, "tool": cmd_tool, "extras": cmd_extras, "appremove": cmd_appremove}
+            "user": cmd_user, "setting": cmd_setting, "pin": cmd_pin, "tool": cmd_tool, "extras": cmd_extras, "appremove": cmd_appremove, "hwaccel": cmd_hwaccel}
 
 if __name__ == "__main__":
     if os.geteuid() != 0:

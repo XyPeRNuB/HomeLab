@@ -20,7 +20,7 @@ ICONS = set(re.findall(r'<symbol id="i-([a-z0-9-]+)"', (ROOT / "server" / "stati
 RESERVED_PORTS = {8443}  # Home Lab itself
 FIELDS = {"id", "name", "category", "description", "website", "icon", "image", "web", "ports", "volumes", "data",
           "dataReadOnly", "lsio", "env", "secrets", "inputs", "user", "owner", "network", "dockerSocket", "pid",
-          "command", "notes", "scheme", "path", "samePort", "logo", "logoBg", "login", "files", "logSecrets", "hiddenSecrets", "extras"}
+          "command", "notes", "scheme", "path", "samePort", "logo", "logoBg", "login", "files", "logSecrets", "hiddenSecrets", "extras", "gpu"}
 FILE_FILTERS = {"qbt_pbkdf2"}
 LOGOS = ROOT / "server" / "static" / "logos"
 

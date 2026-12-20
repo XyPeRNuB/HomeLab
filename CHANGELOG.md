@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- GPU video conversion: media apps get the server's GPU; Jellyfin's hardware transcoding (VAAPI) is switched on for
+  exactly the formats the GPU reports. Existing installs get it with Update
+- The store window says where your data folder is inside the app (e.g. `/data` in Jellyfin)
+- Fixed: the store window could jump to a blank area when a switch was tapped (phones especially)
+- UI checks (`tests/ui/run.sh`): every page and control at desktop and phone sizes
+
 - Uninstall any app from its page, including apps that were on the server before Home Lab (distro packages
   behind a service, Docker containers): "Uninstall the app" keeps its settings, "Clean uninstall" removes
   every trace (settings, data, cache, logs, volumes, image, service user) after you type its name. Media

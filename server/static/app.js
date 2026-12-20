@@ -1250,6 +1250,7 @@ function renderStoreDialog() {
   if (a.web) facts.push(`<li>${icon('external', 'sm')}<span>Web page on port <b>${webPort || a.web}</b>${a.installed ? '' : ' (or the next free one)'}</span></li>`)
   const other = a.ports.filter((p) => p.container !== a.web)
   if (other.length) facts.push(`<li>${icon('network', 'sm')}<span>Also uses ${other.map((p) => `${p.host}/${p.proto}`).join(', ')}</span></li>`)
+  if (a.data && storeData.dataDir) facts.push(`<li>${icon('folder', 'sm')}<span>Your data folder <code>${esc(storeData.dataDir)}</code> is <code>${esc(a.data)}</code> inside the app${/^(jellyfin|plex|emby)$/.test(a.id) ? `: add libraries like <code>${esc(a.data)}/movies</code>` : ''}</span></li>`)
   facts.push(`<li>${icon('package', 'sm')}<code>${esc(a.installed && a.version ? a.image.replace(/:[^:/]+$/, '') + ':' + a.version : a.image)}</code></li>`)
   parts.push(`<ul class="sd-facts">${facts.join('')}</ul>`)
   if (a.dockerSocket) parts.push(`<div class="msg warn">${icon('alert')}<span>This app can see and control all Docker containers on the server.</span></div>`)

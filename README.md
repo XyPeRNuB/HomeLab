@@ -167,6 +167,11 @@ keep updating. Change your mind later from the same window: Jellyfin restarts on
 Home Lab added are ever removed. Theme previews load from the theme authors' GitHub pages when you open
 Jellyfin's window (the rest of the dashboard loads nothing from the internet). The list lives in [`server/extras/jellyfin.json`](server/extras/jellyfin.json).
 
+**GPU video conversion.** When the server has a GPU (`/dev/dri`: Intel, AMD), Jellyfin, Plex, Emby, PhotoPrism and
+HandBrake get it. For Jellyfin, Home Lab asks the GPU which formats it can decode and encode and switches on VAAPI
+transcoding for exactly those, so playing a file your phone can't play directly uses the GPU instead of every CPU core
+(measured on an i3-1005G1: 64 s of CPU → 1.9 s for 30 s of 10-bit HEVC). Apps installed earlier get it with Update.
+
 Apps run in Docker, so they work the same on every distro. Each gets its own settings folder
 in `/var/lib/homelab/apps/<app>`; media, download and file apps also see your **shared data
 folder** (chosen at setup, e.g. `/srv/media`) at `/data`, so Sonarr, qBittorrent and Jellyfin
@@ -271,6 +276,8 @@ python3 scripts/check-catalog.py            # catalog structure (add --images to
 tests/install/test-distros.sh debian:13     # install + API checks in a fresh container (needs Docker)
 tests/install/store-e2e.sh                  # App Store end to end in Docker-in-Docker
 tests/ui/run.sh                             # every page and control at desktop and phone size (Playwright)
+tests/install/gpu-e2e.sh                    # GPU passthrough + Jellyfin VAAPI, on a machine with /dev/dri
+python3 tests/unit/test_gpu.py              # reading GPU capabilities from vainfo
 ```
 
 No build step: the page is plain HTML, CSS and JavaScript in `server/static`. See

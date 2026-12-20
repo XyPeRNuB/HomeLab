@@ -1047,6 +1047,8 @@ def build_run_args(c, ports, env, s, folders, image):
         args += ["-v", f"{host_dir}:{container}"]
     if c.get("data"):
         args += ["-v", f"{s['dataDir']}:{c['data']}{':ro' if c.get('dataReadOnly') else ''}"]
+    if c.get("gpu") and gpu_present():
+        args += ["--device", f"{DRI}:{DRI}"]
     if c.get("dockerSocket"):
         args += ["-v", "/var/run/docker.sock:/var/run/docker.sock:ro"]
     if c.get("pid") == "host":
@@ -1358,27 +1360,82 @@ def apply_extras(job, c, sel, image, quiet=False):
     return ok
 
 
-def finish_first_start(job, c, sel, image):
-    """Jellyfin resets its plugin repository list on its very first start: wait for that, then put ours back."""
-    ready = extras_of(c).get("readyLog") or "Startup complete"
-    job_log(job, f"Waiting for {c['name']}'s first start…")
+# ------------------------------------------------------------------ GPU ----
+# Media apps get the server's GPU (/dev/dri) when it has one. For Jellyfin, Home Lab also asks the GPU what it can
+# decode and encode (vainfo, shipped in the image) and switches on hardware transcoding for exactly that.
+DRI = "/dev/dri"
+VAAPI_DECODE = [("h264", r"VAProfileH264(Main|High)"), ("hevc", r"VAProfileHEVCMain"), ("mpeg2video", r"VAProfileMPEG2"),
+                ("vc1", r"VAProfileVC1"), ("vp8", r"VAProfileVP8"), ("vp9", r"VAProfileVP9Profile0"), ("av1", r"VAProfileAV1Profile0")]
+
+
+def gpu_present():
+    return os.path.isdir(DRI) and any(n.startswith("renderD") for n in os.listdir(DRI))
+
+
+def hw_from_vainfo(text):
+    """vainfo's profile list -> what Jellyfin may use: {"codecs", "hevc10", "vp910", "encode"} or None."""
+    pairs = re.findall(r"^\s*(VAProfile\w+)\s*:\s*(VAEntrypoint\w+)", text or "", re.M)
+    dec = {p for p, e in pairs if e == "VAEntrypointVLD"}
+    enc = {p for p, e in pairs if e in ("VAEntrypointEncSlice", "VAEntrypointEncSliceLP")}
+    codecs = [name for name, pat in VAAPI_DECODE if any(re.match(pat + r"(\b|$|[^0-9])", p) for p in dec)]
+    h264_enc = any(re.match(r"VAProfileH264(Main|High)$", p) for p in enc)
+    if not codecs and not h264_enc:
+        return None
+    return {"codecs": codecs, "hevc10": "VAProfileHEVCMain10" in dec, "vp910": "VAProfileVP9Profile2" in dec, "encode": h264_enc}
+
+
+def gpu_transcoding(job, c):
+    """Jellyfin is running with the GPU: read its capabilities, then write them into its settings (stop, write, start)."""
     name = f"homelab-{c['id']}"
-    for _ in range(90):
-        time.sleep(2)
-        code, out, err = run(["docker", "logs", name], timeout=20)
-        if ready in out + err:
-            break
-    else:
-        job_log(job, "It's taking long to start; its plugins work, but they won't update by themselves until you apply extras again.")
+    render = sorted(n for n in os.listdir(DRI) if n.startswith("renderD"))[0]
+    code, out, err = run(["docker", "exec", name, "/usr/lib/jellyfin-ffmpeg/vainfo", "--display", "drm", "--device", f"/dev/dri/{render}"], timeout=60)
+    hw = hw_from_vainfo(out + err) if code == 0 else None
+    if not hw:
+        job_log(job, "The GPU didn't report any video formats Jellyfin can use, so it keeps transcoding on the processor.")
         return
+    hw["device"] = f"/dev/dri/{render}"
     run(["docker", "stop", "-t", "30", name], timeout=90)
     try:
-        apply_extras(job, c, sel, image, quiet=True)
-        job_log(job, "Plugin repositories added, so the plugins keep updating.")
+        helper("hwaccel", c["id"], input=json.dumps(hw), timeout=60)
+        extra = [x for x, on in (("10-bit HEVC", hw["hevc10"]), ("10-bit VP9", hw["vp910"])) if on]
+        job_log(job, f"Hardware transcoding on (GPU): decodes {', '.join(hw['codecs'] + extra)}"
+                     f"{'; encodes H.264' if hw['encode'] else ''}.")
     except HTTPException as e:
-        job_log(job, f"Couldn't add the plugin repositories ({e.detail}).")
+        job_log(job, f"Couldn't switch on hardware transcoding ({e.detail}).")
     finally:
         run(["docker", "start", name], timeout=120)
+
+
+def wait_ready(job, c, what):
+    ready = (extras_of(c) or {}).get("readyLog") or "Startup complete"
+    job_log(job, f"Waiting for {c['name']} to start ({what})…")
+    for _ in range(90):
+        time.sleep(2)
+        code, out, err = run(["docker", "logs", f"homelab-{c['id']}"], timeout=20)
+        if ready in out + err:
+            return True
+    return False
+
+
+def finish_first_start(job, c, sel, image, fresh_extras, gpu):
+    """After Jellyfin's very first start: put back the plugin repositories it resets, and set up GPU transcoding."""
+    if not wait_ready(job, c, "first start"):
+        job_log(job, "It's taking long to start; its plugins and GPU still work, but set hardware transcoding in its Dashboard if you want it.")
+        return
+    name = f"homelab-{c['id']}"
+    if fresh_extras:
+        run(["docker", "stop", "-t", "30", name], timeout=90)
+        try:
+            apply_extras(job, c, sel, image, quiet=True)
+            job_log(job, "Plugin repositories added, so the plugins keep updating.")
+        except HTTPException as e:
+            job_log(job, f"Couldn't add the plugin repositories ({e.detail}).")
+        finally:
+            run(["docker", "start", name], timeout=120)
+        if gpu and not wait_ready(job, c, "restart"):
+            return
+    if gpu:
+        gpu_transcoding(job, c)
 
 
 def extras_job(job, c, sel):
@@ -1502,8 +1559,10 @@ def install_job(job, c, inputs, image, login=None, extras=None):
     code, out, err = run(["docker", *args], timeout=180)
     if code:
         raise RuntimeError((err or out).strip()[-500:] or "docker run failed")
-    if extras and job.pop("extrasFresh", False):
-        finish_first_start(job, c, extras, image)
+    fresh_extras = bool(extras and job.pop("extrasFresh", False))
+    gpu = c.get("gpu") == "jellyfin" and "--device" in args
+    if fresh_extras or gpu:
+        finish_first_start(job, c, extras, image, fresh_extras, gpu)
     # apps that print their first password in the log (and nowhere else): read it once and keep it
     login_kept = bool(kept)
     for name, pattern in (c.get("logSecrets") or {}).items():
@@ -1550,10 +1609,14 @@ def update_job(job, c, image=None):
     if run_streaming(job, ["docker", "pull", image]) != 0:
         raise RuntimeError("couldn't download the image")
     after = run(["docker", "image", "inspect", "-f", "{{.Id}}", image])[1].strip()
-    if before and before == after:
+    args = [image if a == old_image else a for a in rec["args"]]
+    gpu_added = bool(c.get("gpu") and gpu_present() and "--device" not in args)
+    if before and before == after and not gpu_added:
         job_log(job, "Already up to date.")
         return
-    args = [image if a == old_image else a for a in rec["args"]]
+    if gpu_added:
+        args = args[:-1 - len(c.get("command") or [])] + ["--device", f"{DRI}:{DRI}"] + args[-1 - len(c.get("command") or []):]
+        job_log(job, "This server has a GPU: giving it to the app for hardware video conversion.")
     job_log(job, "Downloaded, restarting with it…")
     run(["docker", "rm", "-f", f"homelab-{c['id']}"], timeout=120)
     code, out, err = run(["docker", *args], timeout=180)
@@ -1562,15 +1625,17 @@ def update_job(job, c, image=None):
         run(["docker", "rm", "-f", f"homelab-{c['id']}"], timeout=120)
         run(["docker", *rec["args"]], timeout=180)
         raise RuntimeError((err or out).strip()[-500:] or "docker run failed")
-    if image != old_image:
+    if image != old_image or gpu_added:
         rec.update(image=image, args=args)
         rec_file = STATE / "store" / f"{c['id']}.json"
         tmp = rec_file.with_suffix(".tmp")
         tmp.write_text(json.dumps(rec, indent=1))
         os.chmod(tmp, 0o600)
         tmp.replace(rec_file)
-    if before:
+    if before and before != after:
         run(["docker", "image", "rm", before], timeout=120)  # fails harmlessly if something else uses it
+    if gpu_added and c.get("gpu") == "jellyfin" and wait_ready(job, c, "restart"):
+        gpu_transcoding(job, c)
     job_log(job, "Updated.")
 
 
@@ -1629,7 +1694,7 @@ def api_store():
     out = []
     for c in CATALOG.values():
         rec = installed.get(c["id"])
-        out.append({k: c.get(k) for k in ("id", "name", "category", "description", "website", "icon", "web", "notes", "network", "dockerSocket", "inputs", "image")}
+        out.append({k: c.get(k) for k in ("id", "name", "category", "description", "website", "icon", "web", "notes", "network", "dockerSocket", "inputs", "image", "data")}
                    | {"installed": bool(rec), "url": store_url(rec) if rec else None, "ports": rec["ports"] if rec else c.get("ports", []),
                       "hasData": c["id"] in with_data, "logo": LOGOS.get(c["id"]),
                       "logoLight": c.get("logoBg") == "light", "kind": "app", "extras": bool(extras_of(c)),
