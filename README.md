@@ -89,9 +89,7 @@ won't remove core system packages or anything the server needs to run (SSH, Dock
 dock and close; on phones it fills the screen, with a dock of open apps above the tab bar. Apps on a plain `http://`
 address go through Home Lab's relay: one HTTPS port per app (8444–8499) with Home Lab's certificate and login, so the
 browser allows them inside the page and nobody without your Home Lab login gets through. If a firewall is on, allow
-those ports (`sudo ufw allow 8444:8499/tcp`); Ctrl/⌘-click Open for a new tab as before. Behind a reverse proxy
-(nginx, Caddy…) with its own certificate, give the windows that same certificate, or browsers and the apps will
-refuse them: `sudo homelab windows-cert /path/to/cert.pem /path/to/key.pem`.
+those ports (`sudo ufw allow 8444:8499/tcp`); Ctrl/⌘-click Open for a new tab as before.
 
 **App Store** · 70 self-hosted apps in 13 categories, searchable, each with its own logo. One click installs the app in
 Docker with its folders, owner, time zone, generated passwords and a free port, and tells you
