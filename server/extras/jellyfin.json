@@ -102,9 +102,9 @@
    "author": "Home Lab",
    "website": "https://github.com/XyPeRNuB/JellyLab",
    "description": "Home Lab's own theme, with what Netflix and Prime don't have: Tonight (what fits your free time), done-by times, Spoiler Shield, recaps, Ctrl+K quick jump and live watch stats. 3D spotlight, ambient light.",
-   "preview": "https://raw.githubusercontent.com/XyPeRNuB/JellyLab/v2.0.0/docs/home.png",
+   "preview": "https://raw.githubusercontent.com/XyPeRNuB/JellyLab/v2.1.0/docs/home.png",
    "script": {
-    "src": "https://cdn.jsdelivr.net/gh/XyPeRNuB/JellyLab@v2.0.0/theme/jellylab.js",
+    "src": "https://cdn.jsdelivr.net/gh/XyPeRNuB/JellyLab@v2.1.0/theme/jellylab.js",
     "brand": "HOME LAB"
    },
    "requires": [
@@ -114,27 +114,27 @@
     {
      "id": "crimson",
      "name": "Crimson",
-     "css": "@import url(\"https://cdn.jsdelivr.net/gh/XyPeRNuB/JellyLab@v2.0.0/theme/jellylab.css\");"
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/XyPeRNuB/JellyLab@v2.1.0/theme/jellylab.css\");"
     },
     {
      "id": "ocean",
      "name": "Ocean",
-     "css": "@import url(\"https://cdn.jsdelivr.net/gh/XyPeRNuB/JellyLab@v2.0.0/theme/jellylab.css\");\n:root { --hlc-rgb: 56, 132, 255; --hlc-red-2: #6aa6ff; }"
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/XyPeRNuB/JellyLab@v2.1.0/theme/jellylab.css\");\n:root { --hlc-rgb: 56, 132, 255; --hlc-red-2: #6aa6ff; }"
     },
     {
      "id": "emerald",
      "name": "Emerald",
-     "css": "@import url(\"https://cdn.jsdelivr.net/gh/XyPeRNuB/JellyLab@v2.0.0/theme/jellylab.css\");\n:root { --hlc-rgb: 16, 185, 129; --hlc-red-2: #34d399; }"
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/XyPeRNuB/JellyLab@v2.1.0/theme/jellylab.css\");\n:root { --hlc-rgb: 16, 185, 129; --hlc-red-2: #34d399; }"
     },
     {
      "id": "violet",
      "name": "Violet",
-     "css": "@import url(\"https://cdn.jsdelivr.net/gh/XyPeRNuB/JellyLab@v2.0.0/theme/jellylab.css\");\n:root { --hlc-rgb: 139, 92, 246; --hlc-red-2: #a78bfa; }"
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/XyPeRNuB/JellyLab@v2.1.0/theme/jellylab.css\");\n:root { --hlc-rgb: 139, 92, 246; --hlc-red-2: #a78bfa; }"
     },
     {
      "id": "amber",
      "name": "Amber",
-     "css": "@import url(\"https://cdn.jsdelivr.net/gh/XyPeRNuB/JellyLab@v2.0.0/theme/jellylab.css\");\n:root { --hlc-rgb: 245, 158, 11; --hlc-red-2: #fbbf24; }"
+     "css": "@import url(\"https://cdn.jsdelivr.net/gh/XyPeRNuB/JellyLab@v2.1.0/theme/jellylab.css\");\n:root { --hlc-rgb: 245, 158, 11; --hlc-red-2: #fbbf24; }"
     }
    ]
   },
