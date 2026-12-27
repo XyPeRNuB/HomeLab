@@ -87,6 +87,31 @@ async function connect({ quiet = false, keepHash = true } = {}) {
 }
 
 // --------------------------------------------------------------- window ----
+// Pages of the Home Lab itself (e.g. /jellyfin) open in the app, anything else in the browser. The same goes for
+// every window opened from such a window: File Browser starts its downloads in a new one.
+function ownLinks(w) {
+  const wc = w.webContents
+  wc.setWindowOpenHandler(({ url }) => {
+    if (current && originOf(url) === originOf(current.base)) {
+      // stays hidden until a page arrives: one that turns out to be a download never shows
+      return { action: 'allow', overrideBrowserWindowOptions: { show: false, autoHideMenuBar: true, backgroundColor: '#0f1011', icon: asset('icon.png') } }
+    }
+    if (/^https?:/i.test(url)) shell.openExternal(url)
+    return { action: 'deny' }
+  })
+  wc.on('will-navigate', (e, url) => {
+    if (url.startsWith('file:') || (current && originOf(url) === originOf(current.base))) return
+    e.preventDefault()
+    if (/^https?:/i.test(url)) shell.openExternal(url)
+  })
+  wc.on('did-create-window', (child) => {
+    child.removeMenu()
+    child.webContents.once('did-navigate', () => child.show())
+    child.webContents.on('did-fail-load', (_e, code, _d, _u, isMain) => { if (isMain && code !== -3) child.show() })
+    ownLinks(child)
+  })
+}
+
 function createWindow() {
   const b = cfg.bounds || {}
   win = new BrowserWindow({
@@ -104,19 +129,7 @@ function createWindow() {
   })
   win.on('closed', () => { win = null; mainClosed() })
 
-  // pages of the Home Lab itself (e.g. /jellyfin) open in the app; anything else in the browser
-  win.webContents.setWindowOpenHandler(({ url }) => {
-    if (current && originOf(url) === originOf(current.base)) {
-      return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: '#0f1011', icon: asset('icon.png') } }
-    }
-    if (/^https?:/i.test(url)) shell.openExternal(url)
-    return { action: 'deny' }
-  })
-  win.webContents.on('will-navigate', (e, url) => {
-    if (url.startsWith('file:') || (current && originOf(url) === originOf(current.base))) return
-    e.preventDefault()
-    if (/^https?:/i.test(url)) shell.openExternal(url)
-  })
+  ownLinks(win)
   win.webContents.on('did-fail-load', (_e, code, _d, url, isMain) => {
     if (isMain && code !== -3 && !url.startsWith('file:')) connect()
   })

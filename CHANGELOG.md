@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Windows and Linux apps: a download started from an app's own window (File Browser) no longer leaves a blank window
 - The installer has the new look: the logo, a level meter for the steps, a line on what each question is for, and a
   clearer card at the end. It works in narrow windows and on a plain console
 - The installer and `homelab update` say "ready" only once the dashboard really answers, and setup notices when the
