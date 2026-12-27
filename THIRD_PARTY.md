@@ -4,14 +4,13 @@ Home Lab includes the following, under their own licenses:
 
 | What | Where | License |
 |---|---|---|
-| [Geist and Geist Mono](https://github.com/vercel/geist-font) fonts | `server/static/Geist.woff2`, `GeistMono.woff2` | SIL Open Font License 1.1 (`server/static/fonts-LICENSE.txt`) |
-| [Inter](https://rsms.me/inter/) font | `clients/` (connect screen of the apps) | SIL Open Font License 1.1 |
+| [Geist and Geist Mono](https://github.com/vercel/geist-font) fonts | `server/static/Geist.woff2`, `GeistMono.woff2`, `clients/` | SIL Open Font License 1.1 (`server/static/fonts-LICENSE.txt`) |
 | Icons drawn after [Lucide](https://lucide.dev) | `server/static/index.html` (SVG symbols) | ISC License, © Lucide Contributors |
 | [FastAPI](https://fastapi.tiangolo.com), [Uvicorn](https://www.uvicorn.org) | installed from PyPI at install time | MIT, BSD-3-Clause |
 | App logos from [dashboard-icons](https://github.com/homarr-labs/dashboard-icons) | `server/static/logos/` | Apache License 2.0 (the collection); each logo is a trademark of its own project |
 | FFmpeg logo from [Simple Icons](https://simpleicons.org) | `server/static/logos/ffmpeg.svg` | CC0 1.0 (the icon data); the logo is FFmpeg's trademark |
 
-The icon of the Windows, Linux and Android apps (and `docs/classic/`) contains a version of the Debian swirl, the
+The old project icon in `docs/classic/` contains a version of the Debian swirl, the
 [Debian Open Use Logo](https://www.debian.org/logos/), © Software in the Public Interest, Inc.
 Home Lab is not affiliated with or endorsed by the Debian project.
 

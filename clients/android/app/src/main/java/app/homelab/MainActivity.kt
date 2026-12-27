@@ -343,6 +343,6 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         private const val SETUP = "file:///android_asset/setup.html"
-        private val BG = Color.parseColor("#0A0B0F")
+        private val BG = Color.parseColor("#0F1011")
     }
 }

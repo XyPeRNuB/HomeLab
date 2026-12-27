@@ -88,7 +88,7 @@ function createWindow() {
   const b = cfg.bounds || {}
   win = new BrowserWindow({
     width: b.width || 1360, height: b.height || 880, x: b.x, y: b.y, minWidth: 420, minHeight: 560,
-    show: false, backgroundColor: '#0a0b0f', title: 'Home Lab', icon: asset('icon.png'), autoHideMenuBar: true,
+    show: false, backgroundColor: '#0f1011', title: 'Home Lab', icon: asset('icon.png'), autoHideMenuBar: true,
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false },
   })
   if (b.maximized) win.maximize()
@@ -104,7 +104,7 @@ function createWindow() {
   // pages of the Home Lab itself (e.g. /jellyfin) open in the app; anything else in the browser
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (current && originOf(url) === originOf(current.base)) {
-      return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: '#0a0b0f', icon: asset('icon.png') } }
+      return { action: 'allow', overrideBrowserWindowOptions: { autoHideMenuBar: true, backgroundColor: '#0f1011', icon: asset('icon.png') } }
     }
     if (/^https?:/i.test(url)) shell.openExternal(url)
     return { action: 'deny' }

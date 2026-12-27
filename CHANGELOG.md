@@ -7,7 +7,8 @@
 - One large chart on the overview; CPU, Memory, Temperature and Network beside it choose what it shows. Temperature has
   a full history chart for the first time
 - The App Store has a front page: featured apps, then a shelf per category
-- New sign-in page (it follows light and dark mode now) and a new Home Lab mark
+- New sign-in page (it follows light and dark mode now) and a new Home Lab logo: an H built from two server towers.
+  The Windows, Linux and Android apps get it too, with a connect screen to match
 - App pages chart disk activity next to CPU and RAM
 - Fixed: charts show their values under the pointer again; byte scales no longer repeat a rounded number; a nearly
   full swap is pointed out; a new install says it has no history yet instead of drawing a dot
