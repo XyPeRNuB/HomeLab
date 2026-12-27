@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.1.1
+
+Update a server with `sudo homelab update`. The Android download is a debug build signed with a new key each time:
+uninstall the old Home Lab app first, then install this one and connect again.
 
 - Windows and Linux apps: a download started from an app's own window (File Browser) no longer leaves a blank window
 - The installer has the new look: the logo, a level meter for the steps, a line on what each question is for, and a
