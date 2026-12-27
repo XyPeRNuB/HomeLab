@@ -10,6 +10,8 @@
 - New sign-in page (it follows light and dark mode now) and a new Home Lab logo: an H built from two server towers.
   The Windows, Linux and Android apps get it too, with a connect screen to match
 - App pages chart disk activity next to CPU and RAM
+- Windows and Linux apps: a Downloads window (Ctrl+J) with progress, speed and time left, also on the taskbar button.
+  Files go to your Downloads folder
 - Fixed: charts show their values under the pointer again; byte scales no longer repeat a rounded number; a nearly
   full swap is pointed out; a new install says it has no history yet instead of drawing a dot
 

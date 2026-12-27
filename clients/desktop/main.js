@@ -7,6 +7,7 @@ const path = require('path')
 const fs = require('fs')
 const crypto = require('crypto')
 const { connectBest, probe, fingerprintOfPem } = require('./connect')
+const { setupDownloads, showDownloads, mainClosed } = require('./downloads')
 
 const VERSION = app.getVersion()
 // defaults.json: the addresses and certificate this build starts with (empty in the general build)
@@ -57,6 +58,7 @@ function showSetup(kind, extra = {}) {
   else win.loadFile(SETUP)
 }
 function openDashboard(res, keepHash = true) {
+  if (!win) return // closed while a download finishes
   let hash = ''
   if (keepHash && win && !win.webContents.getURL().startsWith('file:')) {
     try { hash = new URL(win.webContents.getURL()).hash } catch {}
@@ -66,11 +68,12 @@ function openDashboard(res, keepHash = true) {
 }
 
 async function connect({ quiet = false, keepHash = true } = {}) {
-  if (busy) return null
+  if (busy || !win) return null
   busy = true
   try {
     if (!quiet) showSetup('connecting')
     const res = await connectBest({ lan: cfg.lan, ts: cfg.ts, user: cfg.user, pass: getPass(), pinPem: cfg.pinPem })
+    if (!win) return res
     if (res.ok) {
       if (!current || current.base !== res.base || win.webContents.getURL().startsWith('file:')) openDashboard(res, keepHash)
       return res
@@ -99,7 +102,7 @@ function createWindow() {
     cfg.bounds = { ...win.getNormalBounds(), maximized: win.isMaximized() }
     try { saveCfg() } catch {}
   })
-  win.on('closed', () => (win = null))
+  win.on('closed', () => { win = null; mainClosed() })
 
   // pages of the Home Lab itself (e.g. /jellyfin) open in the app; anything else in the browser
   win.webContents.setWindowOpenHandler(({ url }) => {
@@ -125,6 +128,7 @@ function createWindow() {
     if (k === 'f5' || (ctrl && k === 'r' && !input.shift)) { e.preventDefault(); win.webContents.reload() }
     else if (ctrl && input.shift && k === 'r') { e.preventDefault(); connect() }
     else if (ctrl && k === ',') { e.preventDefault(); showSetup('settings', { canCancel: !!current }) }
+    else if (ctrl && k === 'j') { e.preventDefault(); showDownloads() }
     else if (k === 'f11') { e.preventDefault(); win.setFullScreen(!win.isFullScreen()) }
     else if (ctrl && (k === '=' || k === '+')) { e.preventDefault(); win.webContents.setZoomLevel(Math.min(3, win.webContents.getZoomLevel() + 0.5)) }
     else if (ctrl && k === '-') { e.preventDefault(); win.webContents.setZoomLevel(Math.max(-3, win.webContents.getZoomLevel() - 0.5)) }
@@ -205,12 +209,17 @@ setInterval(async () => {
 
 // --------------------------------------------------------------- start ----
 if (!app.requestSingleInstanceLock()) app.quit()
-else app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.show(); win.focus() } })
+else app.on('second-instance', () => {
+  if (!win) { if (app.isReady()) { createWindow(); getPass() ? connect() : showSetup('first') } return }
+  if (win.isMinimized()) win.restore()
+  win.show(); win.focus()
+})
 app.setAppUserModelId(BUILD.appId || 'app.homelab.client')
 
 app.whenReady().then(() => {
   loadCfg()
   session.defaultSession.setCertificateVerifyProc((req, cb) => cb(trustFor(req.hostname, req.certificate.data)))
+  setupDownloads(session.defaultSession, () => win, asset('icon.png'))
   createWindow()
   powerMonitor.on('resume', () => setTimeout(() => connect({ quiet: true }), 3000))
   if (!getPass()) showSetup('first')

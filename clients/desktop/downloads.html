@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src 'self' file:">
+<title>Downloads</title>
+<style>
+@font-face { font-family: 'Geist'; src: url('Geist.woff2') format('woff2'); font-weight: 100 900; }
+:root { color-scheme: dark; --bg: #0f1011; --line: rgba(236, 236, 238, .08); --text: #ececee; --text-2: #a5a7ab; --accent: #35d0bb; --warn: #e9b04a; --bad: #f0716b; --unlit: rgba(255, 255, 255, .09); }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 14px/20px Geist, system-ui, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; user-select: none; }
+header { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; height: 48px; padding: 0 8px 0 16px; background: var(--bg); border-bottom: 1px solid var(--line); }
+h1 { margin: 0; font-size: 16px; font-weight: 500; }
+ul { list-style: none; margin: 0; padding: 0 16px; }
+li { padding: 12px 0; border-top: 1px solid var(--line); }
+li:first-child { border-top: 0; }
+.row { display: flex; align-items: center; gap: 12px; min-height: 28px; }
+.name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.pct { font-variant-numeric: tabular-nums; }
+.info { color: var(--text-2); font-size: 13px; font-variant-numeric: tabular-nums; }
+.failed .info { color: var(--bad); } .paused .info { color: var(--warn); }
+.bar { height: 10px; margin: 8px 0; background: var(--unlit); -webkit-mask: repeating-linear-gradient(90deg, #000 0 4px, transparent 4px 6px); overflow: hidden; }
+.bar i { display: block; height: 100%; width: 100%; background: var(--accent); transform-origin: left; transition: transform .4s linear; }
+.paused .bar i { background: var(--warn); }
+.bar.open i { width: 30%; animation: go 1.4s linear infinite; }
+@keyframes go { from { transform: translateX(-100%); } to { transform: translateX(340%); } }
+button { height: 28px; padding: 0 12px; border: 0; border-radius: 6px; background: #26282a; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
+button:hover { background: #323538; }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+#clear { background: none; color: var(--text-2); }
+#clear:hover { color: var(--text); }
+.empty { padding: 48px 16px; text-align: center; color: var(--text-2); }
+[hidden] { display: none !important; }
+@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } .bar.open i { animation: none; width: 100%; opacity: .4; } }
+</style>
+</head>
+<body>
+<header><h1>Downloads</h1><button id="clear" hidden>Clear finished</button></header>
+<ul id="list"></ul>
+<p class="empty" id="empty">No downloads yet</p>
+<script>
+const $ = (s, r = document) => r.querySelector(s)
+const size = (b) => { const u = ['B', 'KB', 'MB', 'GB', 'TB']; let i = 0; while (b >= 1000 && i < 4) { b /= 1024; i++ } return `${b.toFixed(i && b < 100 ? 1 : 0)} ${u[i]}` }
+const left = (s) => s < 60 ? `${Math.max(1, Math.round(s))} s left` : s < 3600 ? `${Math.round(s / 60)} min left` : `${Math.floor(s / 3600)} h ${Math.round((s % 3600) / 60)} min left`
+const info = (d) => {
+  if (d.state === 'done') return `Finished, ${size(d.got)}`
+  if (d.state === 'cancelled') return 'Cancelled'
+  if (d.state === 'failed') return 'Failed: the connection was lost. Download it again'
+  const amount = d.total ? `${size(d.got)} of ${size(d.total)}` : `${size(d.got)} so far, total size not known`
+  if (d.state === 'paused') return `Interrupted at ${amount}`
+  return [amount, d.speed > 0 && `${size(d.speed)}/s`, d.total && d.speed > 0 && left((d.total - d.got) / d.speed)].filter(Boolean).join(' · ')
+}
+const rows = new Map()
+dl.onList((list) => {
+  const busy = (d) => d.state === 'active' || d.state === 'paused'
+  $('#empty').hidden = list.length > 0
+  $('#clear').hidden = !list.some((d) => !busy(d))
+  for (const [id, el] of rows) if (!list.some((d) => d.id === id)) { el.remove(); rows.delete(id) }
+  list.forEach((d, k) => {
+    let el = rows.get(d.id)
+    if (!el) {
+      el = document.createElement('li')
+      el.innerHTML = '<div class="row"><span class="name"></span><span class="pct"></span><button class="resume">Resume</button><button class="main"></button></div><div class="bar" role="progressbar"><i></i></div><div class="info"></div>'
+      $('.name', el).textContent = el.title = d.name
+      rows.set(d.id, el)
+      $('#list').insertBefore(el, $('#list').children[k] || null)
+    }
+    el.className = d.state
+    const pct = d.total ? Math.min(100, (d.got / d.total) * 100) : 0
+    $('.pct', el).textContent = busy(d) && d.total ? `${Math.floor(pct)}%` : ''
+    const bar = $('.bar', el)
+    bar.hidden = !busy(d)
+    bar.classList.toggle('open', !d.total)
+    if (d.total) { $('i', bar).style.transform = `scaleX(${pct / 100})`; bar.setAttribute('aria-valuenow', Math.floor(pct)) }
+    $('.info', el).textContent = info(d)
+    $('.resume', el).hidden = d.state !== 'paused'
+    $('.resume', el).onclick = () => dl.resume(d.id)
+    const b = $('.main', el)
+    b.hidden = d.state === 'cancelled' || d.state === 'failed'
+    b.textContent = d.state === 'done' ? 'Show in folder' : 'Cancel'
+    b.onclick = () => (d.state === 'done' ? dl.show(d.id) : dl.cancel(d.id))
+  })
+  const run = list.filter(busy)
+  document.title = run.length ? `Downloading ${run.length === 1 ? run[0].name : `${run.length} files`}` : 'Downloads'
+})
+$('#clear').addEventListener('click', () => dl.clear())
+</script>
+</body>
+</html>
