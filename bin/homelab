@@ -498,11 +498,13 @@ def cmd_setup(args):
     if TUI:
         print(f"\n  {DIM}Starting Home Lab…{OFF}")
     apply(cfg)
+    # a service that listens on one address only can't be asked from here
+    up = not systemd_running() or cfg.get("listen") not in ("0.0.0.0", "127.0.0.1") or answers(cfg["port"])
     if TUI:
-        up = not systemd_running() or cfg.get("listen") not in ("0.0.0.0", "127.0.0.1") or answers(cfg["port"])
         print("\033[1A\033[2K", end="")
-        if not up:
-            die("Home Lab started but doesn't answer yet. See what it says:  journalctl -u homelab -n 50")
+    if not up:
+        die("Home Lab started but doesn't answer yet. See what it says:  journalctl -u homelab -n 50")
+    if TUI:
         print(f"  {TEAL}✓{OFF} Home Lab is running")
         return  # the installer shows the summary card
     print("\nDone. Home Lab is running.")
