@@ -63,22 +63,23 @@ if [ -t 1 ] && [ -r /dev/tty ] && [ "$ASSUME_YES" = no ] && [ "$NO_START" = no ]
    [ "${TERM:-dumb}" != dumb ] && { [ "$MODE" = install ] || [ "$MODE" = update ]; }; then
   UI=fancy
 fi
-k_acc='' k_pink='' k_teal='' k_dim='' k_b='' k_red='' k_yel='' k_off=''
+k_acc='' k_dim='' k_low='' k_b='' k_red='' k_yel='' k_off=''
 if [ "$UI" = fancy ]; then
   exec 3>&1
   : >"$LOG" && chmod 600 "$LOG"
   c_bold='' c_dim='' c_red='' c_green='' c_off=''   # say/ok/warn only reach the log now: no colour codes in it
   COLS="$(tput cols 2>/dev/null || echo 80)"; [ "$COLS" -ge 30 ] 2>/dev/null || COLS=80
   W=$((COLS - 4)); [ "$W" -gt 64 ] && W=64
-  k_acc=$'\e[38;5;105m'; k_pink=$'\e[38;5;170m'; k_teal=$'\e[38;5;43m'; k_dim=$'\e[38;5;244m'
-  k_b=$'\e[1m'; k_red=$'\e[38;5;203m'; k_yel=$'\e[38;5;221m'; k_off=$'\e[0m'
+  # the dashboard's colours: neutral greys, teal for what's on, amber to notice, red when it failed
+  k_acc=$'\e[38;5;43m'; k_dim=$'\e[38;5;245m'; k_low=$'\e[38;5;238m'
+  k_b=$'\e[1m'; k_red=$'\e[38;5;203m'; k_yel=$'\e[38;5;179m'; k_off=$'\e[0m'
 fi
 ui()  { printf '%s\n' "$@" >&3; }               # a line on the screen (fancy mode only)
 wrap() { # wrap INDENT FIRST_PREFIX TEXT: text folded to the screen, later lines indented to match
   local pad="" i=0; while [ "$i" -lt "$1" ]; do pad+=" "; i=$((i + 1)); done
   printf '%s\n' "$3" | fold -s -w $((W + 2 - $1)) | sed -e 's/ *$//' -e "1s/^/$2/" -e "2,\$s/^/$pad/" >&3
 }
-bullet() { wrap 5 "   ${k_acc}•${k_off} " "$1"; }
+bullet() { wrap 5 "   ${k_dim}·${k_off} " "$1"; }
 rule() { local n=$W i=0 l=""; while [ "$i" -lt "$n" ]; do l+="─"; i=$((i + 1)); done; printf '%s' "$l"; }  # counts, not bytes
 
 stop_spin() {
@@ -90,10 +91,26 @@ stop_spin() {
 }
 
 spin() { # spin TITLE T0: runs in the background while a step works
-  local frames=(⠋ ⠙ ⠹ ⠸ ⠼ ⠴ ⠦ ⠧ ⠇ ⠏) i=0
+  # A level meter, three segments per step: lit for steps done, a light running through the current one.
+  local i=0 k line color on total=$((STEP_TOTAL * 3)) before=$(((STEP_N - 1) * 3)) title=$1 note
   while :; do
-    printf '\r\e[2K  %s%s%s %s %s%s · %ss%s' "$k_acc" "${frames[i++ % 10]}" "$k_off" "$1" "$k_dim" "$STEP_N/$STEP_TOTAL" "$((SECONDS - $2))" "$k_off" >&3
-    sleep 0.1
+    line="" note="$STEP_N of $STEP_TOTAL · $((SECONDS - $2))s"
+    # one line only: a wrapped one can't be redrawn in place
+    if [ "$COLS" -lt 56 ]; then title=${1:0:$((COLS - 12))} note="$((SECONDS - $2))s"; fi
+    if [ "$COLS" -ge 72 ]; then
+      for ((k = 0; k < total; k++)); do
+        on=$((k < before || k == before + i / 2 % 3))
+        color=$k_low; [ "$on" = 1 ] && color=$k_acc
+        line+="${color}■"
+      done
+      line+="$k_off "
+    else
+      color=$k_low; [ $((i / 4 % 2)) = 0 ] && color=$k_acc
+      line="${color}■${k_off} "
+    fi
+    printf '\r\e[2K  %s%s %s%s%s' "$line" "$title" "$k_dim" "$note" "$k_off" >&3
+    i=$((i + 1))
+    sleep 0.12
   done
 }
 
@@ -106,7 +123,7 @@ step() { # step TITLE command...: plain mode just runs it; fancy mode shows a sp
   spin "$title" "$t0" & SPIN_PID=$!
   "$@" >>"$LOG" 2>&1
   stop_spin
-  printf '\r\e[2K  %s✓%s %s %s%ss%s\n' "$k_teal" "$k_off" "$title" "$k_dim" "$((SECONDS - t0))" "$k_off" >&3
+  printf '\r\e[2K  %s✓%s %-*s %s%5s%s\n' "$k_acc" "$k_off" "$((W - 8))" "${title:0:$((W - 8))}" "$k_dim" "$((SECONDS - t0))s" "$k_off" >&3
 }
 
 on_exit() {
@@ -132,45 +149,57 @@ on_exit() {
 trap on_exit EXIT
 trap 'exit 130' INT TERM
 
-banner() {
+banner() { # the logo: an H of two server towers with a display between them
   printf '\e[2J\e[H\e[?25l' >&3
-  local sub=$1
-  ui "" \
-    "   ${k_acc}╭───────╮${k_off}" \
-    "   ${k_acc}│ ${k_teal}▪ ▪${k_acc} ═ │${k_off}   ${k_b}Home Lab${k_off}" \
-    "   ${k_acc}├───────┤${k_off}   ${k_dim}your home server, one dashboard${k_off}" \
-    "   ${k_pink}│ ${k_teal}▪ ▪${k_pink} ═ │${k_off}" \
-    "   ${k_pink}├───────┤${k_off}   ${sub}" \
-    "   ${k_pink}│ ${k_teal}▪ ▪${k_pink} ═ │${k_off}   ${k_dim}${DISTRO}${k_off}" \
-    "   ${k_pink}╰───────╯${k_off}" ""
+  local b="▇▇▇▇" g=(252 249 246 243 240) i mid t=("" "" "" "" "") c
+  [ "$TERM" = linux ] && b="████"   # the plain console font has no seven-eighths block
+  if [ "$COLS" -ge 58 ]; then
+    t[1]="${k_b}Home Lab${k_off}"
+    t[2]="${k_dim}Your home server, one dashboard${k_off}"
+    t[4]="$1 ${k_dim}· ${DISTRO:0:$((COLS - 40))}${k_off}"
+  fi
+  ui ""
+  for i in 0 1 2 3 4; do
+    c=$'\e[38;5;'"${g[i]}m"
+    mid="     "
+    if [ "$i" = 2 ]; then
+      mid=$'\e[48;5;234m'"${k_acc}▂▅▃▇▄"
+      [ "$TERM" = linux ] && mid="${k_acc}▄▄█▄█"
+      mid+="$k_off"
+    fi
+    ui "   ${c}${b}${k_off}${mid}${c}${b}${k_off}   ${t[i]}"
+  done
+  ui ""
+  if [ "$COLS" -lt 58 ]; then ui "  ${k_b}Home Lab${k_off}" "  $1" "  ${k_dim}${DISTRO}${k_off}" ""; fi
 }
 
 ask_yn() { # ask_yn "question" yes|no -> 0 for yes (fancy mode)
   local a hint="Y/n"; [ "$2" = no ] && hint="y/N"
-  printf '\e[?25h  %s?%s %s%s%s %s(%s)%s %s›%s ' "$k_acc" "$k_off" "$k_b" "$1" "$k_off" "$k_dim" "$hint" "$k_off" "$k_acc" "$k_off" >&3
+  printf '\e[?25h  %s%s%s %s%s%s %s›%s ' "$k_b" "$1" "$k_off" "$k_dim" "$hint" "$k_off" "$k_acc" "$k_off" >&3
   read -r a </dev/tty || a=""
   printf '\e[?25l' >&3
   case "$a" in [yY]*) return 0 ;; [nN]*) return 1 ;; *) [ "$2" = yes ] ;; esac
 }
 
 welcome() {
-  ui "  ${k_b}This sets up Home Lab on this server:${k_off}"
-  bullet "what it needs from your package manager (Python, OpenSSL, sudo)"
-  bullet "Home Lab in /opt/homelab, with its own Python"
-  bullet "a background service, its user and an HTTPS certificate"
+  ui "  ${k_b}What gets installed${k_off}"
+  bullet "Python, OpenSSL and sudo, if they are missing"
+  bullet "Home Lab in /opt/homelab, running as its own user"
+  bullet "an HTTPS certificate made on this server"
   if [ "$DOCKER" = yes ] && ! command -v docker >/dev/null 2>&1; then
-    bullet "Docker, which the App Store runs apps in"
+    bullet "Docker, if you want the App Store"
   fi
-  wrap 2 "  " "Then three questions: port, your login and a folder for media."
   ui ""
+  wrap 2 "  " "Then it asks for a port, your login and a folder for media."
   if [ "$DOCKER" = yes ] && ! command -v docker >/dev/null 2>&1; then
+    ui ""
     ask_yn "Install Docker for the App Store?" yes || DOCKER=no
-    if [ "$DOCKER" = no ]; then wrap 4 "    " "Fine: add it later with  sudo homelab install-docker"; fi
+    if [ "$DOCKER" = no ]; then wrap 2 "  ${k_dim}" "Add it later with  sudo homelab install-docker${k_off}"; fi
   fi
-  printf '\e[?25h\n  %sPress Enter to start%s %s(Ctrl+C to cancel)%s ' "$k_b" "$k_off" "$k_dim" "$k_off" >&3
+  printf '\e[?25h\n  %sPress Enter to start%s %sor Ctrl+C to cancel%s ' "$k_b" "$k_off" "$k_dim" "$k_off" >&3
   read -r _ </dev/tty || true
   printf '\e[?25l\e[1A\e[2K\r' >&3
-  ui "  ${k_dim}$(rule)${k_off}"
+  ui "  ${k_low}$(rule)${k_off}" ""
 }
 
 summary() { # the "ready" card, from `homelab info --json`, wrapped to the screen
@@ -179,49 +208,47 @@ summary() { # the "ready" card, from `homelab info --json`, wrapped to the scree
   /opt/homelab/venv/bin/python - "$j" "$W" "$FW_HINT" "$((SECONDS - T_START))" "$LOG" <<'PY' >&3
 import json, sys, textwrap
 d, w, fw, took, log = json.loads(sys.argv[1]), int(sys.argv[2]), sys.argv[3], int(sys.argv[4]), sys.argv[5]
-T, A, D, B, Y, O = "\033[38;5;43m", "\033[38;5;105m", "\033[38;5;244m", "\033[1m", "\033[38;5;221m", "\033[0m"
+T, D, L, B, Y, O = "\033[38;5;43m", "\033[38;5;245m", "\033[38;5;238m", "\033[1m", "\033[38;5;179m", "\033[0m"
 inner = max(20, w - 5)
 
 
-def line(text="", style="", indent=0, label=""):
-    """One paragraph inside the card, wrapped; label (bold) starts the first line."""
-    if not text and not label:
-        print(f"  {T}│{O}")
-        return
-    first = f"{label}  " if label else ""
-    rows = textwrap.wrap(text, inner - indent - len(first), break_on_hyphens=False) or [""]
-    for i, row in enumerate(rows):
-        lead = f"{B}{label}{O}  " if i == 0 and label else " " * len(first)
-        print(f"  {T}│{O}  {' ' * indent}{lead}{style}{row}{O}")
+def line(text="", style="", indent=0):
+    """One paragraph inside the card, wrapped."""
+    for row in textwrap.wrap(text, inner - indent, break_on_hyphens=False) or [""]:
+        print(f"  {L}│{O}  {' ' * indent}{style}{row}{O}".rstrip())
 
 
-title = "✓ Home Lab is ready "
-print(f"\n  {T}╭─ {B}{title}{O}{T}{'─' * max(3, w - len(title) - 3)}{O}")
-line()
-line(label="Open it in your browser")
-for u in d["urls"]:
-    line(u["url"], A, 2)
-    if u["tailscale"]:
-        line("Tailscale: use this one away from home", D, 4)
-if not d["urls"]:
-    line(f"https://<this server's IP>:{d['port']}", A, 2)
-line()
-line(", ".join(d["users"]) or "(none yet: sudo homelab passwd)", "", 0, "Log in as")
-if d.get("fingerprint"):
+def head(text, style=B):
     line()
-    line("your browser warns once; check it shows this", D, 0, "Certificate")
-    pairs = d["fingerprint"].split(":")
-    per = max(4, (inner - 3) // 3)  # whole "AB:" pairs per row
-    for i in range(0, len(pairs), per):
-        line(":".join(pairs[i:i + per]) + (":" if i + per < len(pairs) else ""), D, 2)
+    line(text, style)
+
+
+print(f"\n  {L}╭{'─' * (w - 1)}{O}")
+line("● Home Lab is ready", B + T)
+head("Open it in your browser")
+urls = [(u["url"], u["tailscale"]) for u in d["urls"]] or [(f"https://<this server's IP>:{d['port']}", False)]
+for url, away in urls:
+    line(url, T)
+    if away:
+        line("Tailscale: works away from home too", D, 2)
+head("Sign in as")
+line(", ".join(d["users"]) or "nobody yet: run  sudo homelab passwd")
 if fw:
-    line()
-    line(fw, "", 0, f"{Y}! Firewall{O}")
-line()
-line("install apps from the App Store, or get the phone and desktop apps from the project's Releases page.", "", 0, "Next")
-line("homelab info · homelab status · sudo homelab update", D)
-print(f"  {T}╰{'─' * (w - 1)}{O}")
-print(f"  {D}Done in {took // 60}m {took % 60}s · log: {log}{O}\n")
+    head("Open the firewall first", B + Y)
+    line(fw)
+if d.get("fingerprint"):
+    head("Your browser will warn you once")
+    line("The certificate was made on this server, so browsers don't know it. Before you accept it, check it shows this fingerprint:", D)
+    pairs = d["fingerprint"].split(":")
+    per = 16 if inner >= 48 else max(4, inner // 3)  # two even rows when they fit
+    for i in range(0, len(pairs), per):
+        line(":".join(pairs[i:i + per]), D)
+head("Good to know")
+for cmd, what in (("homelab info", "shows this again"), ("homelab status", "is it running?"), ("sudo homelab update", "gets the newest version")):
+    line(f"{cmd:<21}{what}" if inner >= 46 else cmd)
+line("Phone and desktop apps are on the project's Releases page.", D)
+print(f"  {L}╰{'─' * (w - 1)}{O}")
+print(f"  {D}Took {f'{took // 60} min ' if took >= 60 else ''}{took % 60} s · log: {log}{O}\n")
 PY
 }
 
@@ -425,13 +452,27 @@ firewall_hint() {
   if [ -n "$FW_HINT" ] && [ "$UI" != fancy ]; then warn "$FW_HINT"; fi
 }
 
+restart_homelab() { # and wait until it really answers
+  local port _
+  systemctl restart homelab.service || die "Home Lab didn't start. See why:  journalctl -u homelab -n 50"
+  port="$("$PY" -c 'import json;print(json.load(open("/etc/homelab/config.json")).get("port",8443))' 2>/dev/null || echo 8443)"
+  for _ in $(seq 1 50); do
+    if curl -sko /dev/null --max-time 3 "https://127.0.0.1:$port/login"; then return 0; fi
+    systemctl is-active --quiet homelab.service || [ "$(systemctl is-active homelab.service)" = activating ] || break
+    sleep 0.5
+  done
+  # listening on one address only (config: listen) can't be checked from here
+  systemctl is-active --quiet homelab.service || die "Home Lab stopped right after starting. See why:  journalctl -u homelab -n 50"
+  warn "Home Lab started but doesn't answer on port $port yet"
+}
+
 run_setup() {
   if [ -f /etc/homelab/config.json ]; then
     if [ "$UI" = fancy ]; then
-      step "Restarting Home Lab" systemctl restart homelab.service
+      step "Restarting Home Lab" restart_homelab
       return
     fi
-    if [ "$NO_START" = no ]; then systemctl restart homelab.service && ok "Home Lab restarted"; fi
+    if [ "$NO_START" = no ]; then restart_homelab; ok "Home Lab restarted"; fi
     /usr/local/bin/homelab info || true
     return
   fi
@@ -491,10 +532,10 @@ docker_group() { command -v docker >/dev/null && getent group docker >/dev/null 
 
 if [ "$UI" = fancy ]; then
   if [ "$MODE" = install ] && [ ! -f /etc/homelab/config.json ]; then
-    banner "${k_acc}installer${k_off}"
+    banner "Installer"
     welcome
   else
-    banner "${k_acc}updating${k_off}"
+    banner "Update"
   fi
   STEP_TOTAL=4
   if [ "$MODE" = install ] && [ "$DOCKER" = yes ]; then STEP_TOTAL=5; fi
@@ -510,8 +551,7 @@ if [ "$MODE" = install ] && [ "$DOCKER" = yes ]; then step "Installing Docker fo
 if [ "$MODE" = update ]; then docker_group; fi
 if [ "$UI" = fancy ] && [ ! -f /etc/homelab/config.json ]; then
   ui "" "  ${k_b}A few questions${k_off}"
-  wrap 2 "  ${k_dim}" "Press Enter to keep the suggestion in brackets.${k_off}"
-  ui ""
+  wrap 2 "  ${k_dim}" "Press Enter to take the suggested answer.${k_off}"
 fi
 run_setup
 firewall_hint

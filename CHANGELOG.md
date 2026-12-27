@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- The installer has the new look: the logo, a level meter for the steps, a line on what each question is for, and a
+  clearer card at the end. It works in narrow windows and on a plain console
+- The installer and `homelab update` say "ready" only once the dashboard really answers, and setup notices when the
+  port is already taken
+
 ## 1.1.0
 
 Update a server with `sudo homelab update`. The Android download is a debug build signed with a new key each time:

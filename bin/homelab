@@ -17,6 +17,7 @@ Setup without questions (for scripts):
   echo 'PASSWORD' | sudo homelab setup --yes --user NAME --password-stdin [--port 8443] [--data-dir /srv/media]
 """
 import base64
+import errno
 import getpass
 import grp
 import hashlib
@@ -102,13 +103,13 @@ def tty():
 
 # The installer's own screen sets HOMELAB_TUI=1: the same questions, styled to match it.
 TUI = os.environ.get("HOMELAB_TUI") == "1" and sys.stdout.isatty()
-ACC, TEAL, DIM, BOLD, RED, OFF = (("\033[38;5;105m", "\033[38;5;43m", "\033[38;5;244m", "\033[1m", "\033[38;5;203m", "\033[0m")
+ACC, TEAL, DIM, BOLD, RED, OFF = (("\033[38;5;43m", "\033[38;5;43m", "\033[38;5;245m", "\033[1m", "\033[38;5;203m", "\033[0m")
                                   if TUI else ("",) * 6)
 
 
 def prompt(q, hint=""):
     if TUI:
-        return f"  {ACC}?{OFF} {BOLD}{q}{OFF}{f' {DIM}({hint}){OFF}' if hint else ''} {ACC}›{OFF} "
+        return f"  {BOLD}{q}{OFF}{f' {DIM}{hint}{OFF}' if hint else ''} {ACC}›{OFF} "
     return f"{q}{f' [{hint}]' if hint else ''}: "
 
 
@@ -125,6 +126,25 @@ def note(msg, bad=False):
     print(lead + rows[0])
     for row in rows[1:]:
         print(" " * pad + row)
+
+
+def explain(text):
+    """On the installer's screen: what the next question is for."""
+    if TUI:
+        import textwrap
+        print()
+        for row in textwrap.wrap(text, max(30, min(shutil.get_terminal_size((80, 24)).columns, 68) - 4), break_on_hyphens=False):
+            print(f"  {DIM}{row}{OFF}")
+
+
+def port_taken(port):
+    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            s.bind(("0.0.0.0", port))
+        except OSError as e:
+            return e.errno == errno.EADDRINUSE
+    return False
 
 
 def ask(q, default=""):
@@ -191,7 +211,7 @@ def read_password(user, from_stdin=False):
         pw = sys.stdin.readline().rstrip("\n")
     else:
         while True:
-            pw = getpass.getpass(prompt(f"Password for {user}", "8+ characters"))
+            pw = getpass.getpass(prompt(f"Password for {user}", "at least 8 characters" if not TUI else ""))
             if len(pw) < 8:
                 note("Too short: at least 8 characters.", bad=True)
                 continue
@@ -338,6 +358,26 @@ def restart():
         die("homelab.service didn't start: see `journalctl -u homelab -n 50`")
 
 
+def answers(port, seconds=25):
+    """Does the dashboard really answer? A started service still needs a moment to load."""
+    import http.client
+    import ssl
+    import time
+    ctx = ssl.create_default_context()
+    ctx.check_hostname, ctx.verify_mode = False, ssl.CERT_NONE  # our own certificate, on this machine
+    end = time.monotonic() + seconds
+    while time.monotonic() < end:
+        try:
+            c = http.client.HTTPSConnection("127.0.0.1", port, timeout=3, context=ctx)
+            c.request("GET", "/login")
+            if c.getresponse().status == 200:
+                return True
+        except OSError:
+            pass
+        time.sleep(0.4)
+    return False
+
+
 def apply(cfg, start=True):
     problems = validate(cfg)
     if problems:
@@ -394,9 +434,11 @@ def cmd_setup(args):
         print("Home Lab setup\n")
     cfg.setdefault("name", "Home Lab")
     cfg.setdefault("listen", "0.0.0.0")
+    explain("The dashboard's address ends in this number. Keep it unless another program already uses it.")
     port = opt(args, "--port") or (str(cfg.get("port", 8443)) if auto else ask("Port for Home Lab", str(cfg.get("port", 8443))))
-    while TUI and not (port.isdigit() and 1 <= int(port) <= 65535):
-        note("A number from 1 to 65535, please.", bad=True)
+    while TUI and (not (port.isdigit() and 1 <= int(port) <= 65535) or (first and port_taken(int(port)))):
+        note(f"Another program already uses port {port}. Pick a different one, like {int(port) % 65000 + 1}." if port.isdigit() and 1 <= int(port) <= 65535
+             else "A number from 1 to 65535, please.", bad=True)
         port = ask("Port for Home Lab", str(cfg.get("port", 8443)))
     if not port.isdigit() or not 1 <= int(port) <= 65535:
         die("the port must be a number from 1 to 65535")
@@ -404,6 +446,8 @@ def cmd_setup(args):
     cfg.setdefault("users", {})
     user = opt(args, "--user")
     if user or not cfg["users"] or (not auto and yes("Add or change a login?", default=False)):
+        if not user:
+            explain("Your login for the dashboard. The password needs at least 8 characters, and nothing shows while you type it.")
         user = user or ask("Your username for Home Lab", os.environ.get("SUDO_USER") or "admin")
         while TUI and not USER_RE.match(user):
             note("1–32 letters, digits, . _ @ or -", bad=True)
@@ -417,6 +461,7 @@ def cmd_setup(args):
         old = {a["id"]: a for a in cfg.get("apps", [])}
         cfg["apps"] = [old.get(a["id"], a) for a in found] + [a for i, a in old.items() if i not in {f["id"] for f in found}]
         if TUI:
+            print()
             note("Disks: " + ", ".join(d["label"] for d in cfg["disks"]))
             note("Found and shown in Apps: " + (", ".join(a["name"] for a in cfg["apps"]) or "nothing yet (install apps from the App Store)"))
         else:
@@ -430,6 +475,7 @@ def cmd_setup(args):
     store.setdefault("puid", 1000)
     store.setdefault("pgid", 1000)
     store.setdefault("tz", timezone())
+    explain("App Store apps keep movies, music and downloads here. A folder on your biggest disk is a good choice.")
     data = opt(args, "--data-dir") or (store.get("dataDir") or "/srv/homelab" if auto else ask(
         "Folder for media and downloads" if TUI else "Folder for your media and downloads (the App Store apps share it)",
         store.get("dataDir") or "/srv/homelab"))
@@ -453,7 +499,11 @@ def cmd_setup(args):
         print(f"\n  {DIM}Starting Home Lab…{OFF}")
     apply(cfg)
     if TUI:
-        print(f"\033[1A\033[2K  {TEAL}✓{OFF} Home Lab is running")
+        up = not systemd_running() or cfg.get("listen") not in ("0.0.0.0", "127.0.0.1") or answers(cfg["port"])
+        print("\033[1A\033[2K", end="")
+        if not up:
+            die("Home Lab started but doesn't answer yet. See what it says:  journalctl -u homelab -n 50")
+        print(f"  {TEAL}✓{OFF} Home Lab is running")
         return  # the installer shows the summary card
     print("\nDone. Home Lab is running.")
     info(cfg)
