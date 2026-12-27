@@ -26,10 +26,10 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 HERE = Path(__file__).resolve().parent
 CONFIG_FILE = Path(os.environ.get("HOMELAB_CONFIG", "/etc/homelab/config.json"))
 STATE = Path(os.environ.get("HOMELAB_STATE", "/var/lib/homelab"))

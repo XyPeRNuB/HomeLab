@@ -1,7 +1,7 @@
 {
   "name": "homelab-app",
   "productName": "Home Lab",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Home Lab for your desktop: your home server's dashboard in its own window",
   "author": {
     "name": "Home Lab contributors",

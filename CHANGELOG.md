@@ -1,8 +1,11 @@
 # Changelog
 
-## Unreleased
+## 1.1.0
 
-- New design: graphite and aluminium instead of navy. The overview opens with a drawing of your server that shows live
+Update a server with `sudo homelab update`. The Android download is a debug build signed with a new key each time:
+uninstall the old Home Lab app first, then install this one and connect again.
+
+- New design in graphite and aluminium. The overview opens with a drawing of your server that shows live
   data: a display with the last hour of CPU, a bay per disk and a key per app that opens it
 - One large chart on the overview; CPU, Memory, Temperature and Network beside it choose what it shows. Temperature has
   a full history chart for the first time
@@ -25,8 +28,6 @@
 - Store apps can open at a path instead of their port (`"appUrls": {"jellyfin": "/jellyfin/"}` in config.json),
   so they open inside the desktop app's window when they sit behind the web server
 
-- New look across the whole dashboard and sign-in page: navy and teal, coloured icons, an overview with a server strip
-  (apps running, disk, uptime) and tiles with sparklines; a status pill shows whether everything is operational
 - Light and dark mode: System (follows the device), Light or Dark, in the sidebar and in Settings
 - The App Store has its own place: in the sidebar under Logs, and a Store button in the phone's top bar
   (the phone's tab bar now has Actions instead)
@@ -45,8 +46,6 @@
   every trace (settings, data, cache, logs, volumes, image, service user) after you type its name. Media
   and shared folders are never touched; core system packages and SSH/Docker/Home Lab are refused. The App
   Store's Remove uses the same window
-- New look: flat, quieter design. Slim bars instead of the ring gauges, no glow, calmer colours, a cleaner
-  sign-in page; details become rows on phones
 - Network speeds are shown in bits per second (Kbps, Mbps, Gbps); data amounts stay in bytes (MB, GB)
 
 - Jellyfin themes & plugins in the App Store: 13 themes with previews, 2 icon packs and 26 plugins from

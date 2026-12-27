@@ -15,8 +15,8 @@ android {
         applicationId = "app.homelab.client"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0.0"
+        versionCode = 2
+        versionName = "1.1.0"
         // no server built in: the app asks for it and trusts its certificate after showing the fingerprint
         buildConfigField("String", "DEFAULT_LAN", "\"\"")
         buildConfigField("String", "DEFAULT_TS", "\"\"")

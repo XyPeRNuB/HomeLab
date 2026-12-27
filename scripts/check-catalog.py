@@ -27,6 +27,8 @@ LOGOS = ROOT / "server" / "static" / "logos"
 
 GUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
 CSS_LINE = re.compile(r"""@import url\((["']?)https://[^"'()\s]+\1\);""")
+# a theme's colour variant may set colours, and nothing else: :root { --name: #rrggbb; --name: r, g, b; }
+COLOUR_LINE = re.compile(r":root \{( --[a-z0-9-]+: (#[0-9a-f]{3,8}|\d{1,3}, \d{1,3}, \d{1,3});)+ \}")
 
 
 def check_extras(app):
@@ -54,8 +56,8 @@ def check_extras(app):
         errors += [f"{where}: {p['id']} needs unknown {r}" for r in p.get("requires") or [] if r not in plugins]
     css = [(t["id"], v["css"]) for t in ext["themes"] for v in t["variants"]] + [(a["id"], a["css"]) for a in ext.get("addons") or []]
     for i, text in css:
-        if any(line.strip() and not CSS_LINE.fullmatch(line.strip()) for line in text.splitlines()):
-            errors.append(f"{where}: {i} CSS must be @import url(https://…) lines only")
+        if any(line.strip() and not (CSS_LINE.fullmatch(line.strip()) or COLOUR_LINE.fullmatch(line.strip())) for line in text.splitlines()):
+            errors.append(f"{where}: {i} CSS must be @import url(https://…) lines, plus colours on :root")
     for t in ext["themes"]:
         if not t["variants"] or not t["preview"].startswith("https://"):
             errors.append(f"{where}: theme {t['id']} needs variants and an https preview")
