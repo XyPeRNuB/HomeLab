@@ -109,7 +109,7 @@ every interface with its addresses.
 **Settings** · server name, logins, the shared data folder, user/group IDs and time zone for
 apps, power options, the HTTPS certificate fingerprint, Docker status.
 
-**Look** · dark (navy) and light themes: *System* follows your device, or pick Light or Dark in the menu
+**Look** · dark (graphite) and light (aluminium) themes: *System* follows your device, or pick Light or Dark in the menu
 or in Settings; charts follow the theme. On phones: a tab bar (Overview, Apps, Network, Actions, More)
 and a Store button at the top.
 
@@ -118,11 +118,11 @@ Also: <kbd>Ctrl</kbd>+<kbd>K</kbd> search for any page, app or action · keyboar
 
 <table>
 <tr>
-<td width="50%"><img src="docs/screenshots/store.png" alt="App Store"><br><b>App Store</b> · 70 apps, each with its own logo, by category and searchable</td>
+<td width="50%"><img src="docs/screenshots/store.png" alt="App Store"><br><b>App Store</b> · 70 apps, each with its own logo, with featured apps, shelves by category and search</td>
 <td width="50%"><img src="docs/screenshots/jellyfin-extras.png" alt="Jellyfin themes and plugins"><br><b>Jellyfin</b> · themes and plugins as switches, installed with it</td>
 </tr>
 <tr>
-<td width="50%"><img src="docs/screenshots/app.png" alt="An app's page"><br><b>App page</b> · live CPU and RAM, its login with Copy buttons, Open, Restart, Stop, Update, Uninstall</td>
+<td width="50%"><img src="docs/screenshots/app.png" alt="An app's page"><br><b>App page</b> · live CPU, RAM and disk, its login with Copy buttons, Open, Restart, Stop, Update, Uninstall</td>
 <td width="50%"><img src="docs/screenshots/uninstall.png" alt="Uninstall"><br><b>Uninstall</b> · keep the settings, or a clean uninstall that lists everything it removes</td>
 </tr>
 <tr>

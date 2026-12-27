@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- New design: graphite and aluminium instead of navy. The overview opens with a drawing of your server that shows live
+  data: a display with the last hour of CPU, a bay per disk and a key per app that opens it
+- One large chart on the overview; CPU, Memory, Temperature and Network beside it choose what it shows. Temperature has
+  a full history chart for the first time
+- The App Store has a front page: featured apps, then a shelf per category
+- New sign-in page (it follows light and dark mode now) and a new Home Lab mark
+- App pages chart disk activity next to CPU and RAM
+- Fixed: charts show their values under the pointer again; byte scales no longer repeat a rounded number; a nearly
+  full swap is pointed out; a new install says it has no history yet instead of drawing a dot
+
 - JellyLab, Home Lab's own Jellyfin theme, is first in the App Store's theme list and the new Recommended look.
   It adds what the big streaming apps lack: Tonight (pick 30 min / 1 hour / 2 hours and see what fits and when
   you'll be done), done-by times and show progress on cards, Spoiler Shield for episodes you haven't reached,

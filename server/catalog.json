@@ -144,7 +144,7 @@
    "gpu": true,
    "name": "PhotoPrism",
    "category": "Media",
-   "description": "AI-powered photo library: browse, search and share your pictures.",
+   "description": "Photo library that sorts and tags your pictures so you can search them.",
    "website": "https://www.photoprism.app",
    "icon": "image",
    "image": "photoprism/photoprism:latest",

@@ -226,13 +226,14 @@ function axisWidth(ctx, st) {
   return L
 }
 
+// The first series leads (accent, soft fill); the others stay thin and neutral behind it.
 function drawChart(id, hover = charts[id]?.hover ?? null) {
   const st = charts[id]
   if (!st) return
   const el = document.getElementById(id)
   if (!el || !el.offsetParent) return
   const { ctx, w, h } = prepCanvas($('canvas', el))
-  ctx.font = `11px ${cssVar('--mono')}`
+  ctx.font = `12px ${cssVar('--mono')}`
   const L = axisWidth(ctx, st), R = 6, T = 10, B = 24
   const pw = w - L - R, ph = h - T - B
   const n = st.n
@@ -251,15 +252,20 @@ function drawChart(id, hover = charts[id]?.hover ?? null) {
     if (x < L + lw / 2 || x > w - lw / 2) continue
     ctx.fillText(new Date(t * 1000).toLocaleTimeString([], tf), x, h - 6)
   }
-  for (const s of st.series) {
+  st.geom = { L, pw, n, xs }
+  // a new install has no history yet: say so instead of drawing a lone dot
+  const waiting = Math.max(...st.series.map((s) => s.cols.filter((v) => v != null).length)) < 3
+  el.classList.toggle('waiting', waiting)
+  if (waiting) { el.dataset.empty = st.empty || 'Collecting readings'; return }
+  for (const s of st.series.slice(0, 1)) {
     const ys = s.cols.map(yOf)
     const g = ctx.createLinearGradient(0, T, 0, T + ph)
     g.addColorStop(0, rgba(s.color, 0.12)); g.addColorStop(1, rgba(s.color, 0))
     ctx.beginPath(); tracePath(ctx, xs, ys, T + ph); ctx.fillStyle = g; ctx.fill()
   }
-  for (const s of st.series) {
+  for (const s of [...st.series].reverse()) {
     const ys = s.cols.map(yOf)
-    glowLine(ctx, xs, ys, s.color, 2)
+    strokeLine(ctx, xs, ys, s.color, s === st.series[0] ? 2 : 1.5)
     if (hover == null) endDot(ctx, xs, ys, s.color, 3.5)
   }
   if (hover != null) {
@@ -273,7 +279,6 @@ function drawChart(id, hover = charts[id]?.hover ?? null) {
       ctx.fillStyle = s.color; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = cssVar('--card'); ctx.stroke()
     }
   }
-  st.geom = { L, pw, n, xs }
 }
 
 // Grouped bars per day (Network page): download and upload side by side.
@@ -283,7 +288,7 @@ function drawBars(id, hover = charts[id]?.hover ?? null) {
   const el = document.getElementById(id)
   if (!el || !el.offsetParent) return
   const { ctx, w, h } = prepCanvas($('canvas', el))
-  ctx.font = `11px ${cssVar('--mono')}`
+  ctx.font = `12px ${cssVar('--mono')}`
   const L = axisWidth(ctx, st), R = 6, T = 10, B = 24
   const pw = w - L - R, ph = h - T - B
   const n = st.days.length
@@ -334,6 +339,7 @@ function showTip(id, i) {
       short ? (secs < 5 ? 'now' : secs < 90 ? `${secs} s ago` : `${ago_} min ago`) : ago_ < 1 ? 'now' : ago_ < 120 ? `${ago_} min ago` : `${Math.round(ago_ / 60)} h ago`}`
     rows = st.series.map((s) => ({ label: s.label, value: s.cols[i] == null ? '–' : st.fmt(s.cols[i]), color: s.color }))
   }
+  if (el.classList.contains('waiting')) return el.classList.remove('hov')
   tip.append(head)
   for (const r of rows) {
     const row = document.createElement('div'); row.className = 'r'
@@ -365,6 +371,8 @@ function attachHover(id) {
   })
 }
 
+['ch-main', 'ch-app-cpu', 'ch-app-mem', 'ch-app-io', 'ch-days'].forEach(attachHover)
+
 const PCT_TOPS = [[10, 2.5], [20, 5], [40, 10], [60, 15], [80, 20], [100, 25]]
 function bytesTop(peak, min = 4096) {
   const m = [1, 2, 4, 8, 10, 20, 40, 80, 100, 200, 400, 800]
@@ -378,23 +386,42 @@ function bitsTop(peak, min = 8000) {
   const p = 10 ** Math.floor(Math.log10(want))
   return ([1, 2, 4, 8, 10].find((m) => m * p >= want) ?? 10) * p
 }
-const fmtAxisBytes = (v) => (v === 0 ? '0' : fmtBytes(v, v >= 1024 ** 2 && v % 1024 ** 2 ? 1 : 0))
+const fmtAxisBytes = (v) => (v === 0 ? '0' : fmtBytes(v, 1).replace('.0 ', ' '))
 const peakOf = (...arrs) => Math.max(0, ...arrs.flat().filter((v) => v != null))
 
-const OVERVIEW_CHARTS = {
-  'ch-sys': (t0, t1, n) => {
-    const cpu = bucket(series(), 'cpu', t0, t1, n), mem = bucket(series(), 'mem', t0, t1, n)
-    const [top, step] = PCT_TOPS.find(([t]) => t >= peakOf(cpu, mem) * 1.1) ?? [100, 25]
-    return { top, step, fmt: fmtPct, fmtAxis: (v) => `${+v.toFixed(1)}%`,
-      series: [{ label: 'CPU', color: cssVar('--s-cpu'), cols: cpu }, { label: 'Memory', color: cssVar('--s-mem'), cols: mem }] }
-  },
-  'ch-net': (t0, t1, n) => {
+// One big chart on the overview; the readings beside it choose what it shows.
+const pctChart = (lead, other) => (t0, t1, n) => {
+  const [a, b] = [lead, other].map((k) => bucket(series(), k, t0, t1, n))
+  const [top, step] = PCT_TOPS.find(([t]) => t >= peakOf(a, b) * 1.1) ?? [100, 25]
+  const name = { cpu: 'CPU', mem: 'Memory' }
+  return { top, step, fmt: fmtPct, fmtAxis: (v) => `${+v.toFixed(1)}%`,
+    series: [{ label: name[lead], color: cssVar('--accent'), cols: a }, { label: name[other], color: cssVar('--s-mem'), cols: b }] }
+}
+const METRICS = {
+  cpu: ['CPU', pctChart('cpu', 'mem')],
+  mem: ['Memory', pctChart('mem', 'cpu')],
+  temp: ['Temperature', (t0, t1, n) => {
+    const cols = bucket(series(), 'temp', t0, t1, n)
+    return { top: peakOf(cols) > 95 ? 120 : 100, step: peakOf(cols) > 95 ? 30 : 25, fmt: (v) => `${v.toFixed(0)}°C`, fmtAxis: (v) => `${v}°`,
+      series: [{ label: 'Processor', color: cssVar('--accent'), cols }] }
+  }],
+  net: ['Network', (t0, t1, n) => {
     const rx = bucket(series(), 'rx', t0, t1, n), tx = bucket(series(), 'tx', t0, t1, n)
     const top = bitsTop(peakOf(rx, tx) * 8) / 8
     return { top, step: top / 4, fmt: fmtRate, fmtAxis: (v) => (v === 0 ? '0' : fmtBits(v * 8, 1).replace('.0 ', ' ')),
       series: [{ label: 'Download', color: cssVar('--s-down'), cols: rx }, { label: 'Upload', color: cssVar('--s-up'), cols: tx }] }
-  },
+  }],
 }
+let metric = 'cpu'
+try { const m = localStorage.getItem('homelab.metric'); if (Object.hasOwn(METRICS, m || '')) metric = m } catch {}
+function setMetric(m) {
+  metric = m
+  try { localStorage.setItem('homelab.metric', m) } catch {}
+  for (const b of $$('[data-metric]')) { const on = b.dataset.metric === m; b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on)) }
+  $('#perf-title').textContent = METRICS[m][0]
+}
+$('#reads').addEventListener('click', (e) => { const b = e.target.closest('[data-metric]'); if (b) { setMetric(b.dataset.metric); redraw() } })
+setMetric(metric)
 
 // A line with a soft fill, ending in a dot at the latest value; `more` adds extra lines on the same scale.
 function drawSpark(c, st) {
@@ -408,11 +435,11 @@ function drawSpark(c, st) {
     const g = ctx.createLinearGradient(0, 0, 0, h)
     g.addColorStop(0, rgba(line.color, i ? 0.1 : 0.3)); g.addColorStop(1, rgba(line.color, 0))
     ctx.beginPath(); tracePath(ctx, xs, ys, h); ctx.fillStyle = g; ctx.fill()
-    glowLine(ctx, xs, ys, line.color, 1.8)
+    strokeLine(ctx, xs, ys, line.color, 1.8)
     endDot(ctx, xs, ys, line.color, 3)
   }
 }
-function glowLine(ctx, xs, ys, color, width) {
+function strokeLine(ctx, xs, ys, color, width) {
   ctx.save()
   ctx.beginPath(); tracePath(ctx, xs, ys); ctx.strokeStyle = color; ctx.lineWidth = width; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke()
   ctx.restore()
@@ -429,30 +456,32 @@ function endDot(ctx, xs, ys, color, r) {
 
 function drawOverview() {
   const t1 = Date.now() / 1000, t0 = t1 - histHours * 3600
-  for (const [id, build] of Object.entries(OVERVIEW_CHARTS)) {
-    const el = document.getElementById(id)
-    if (!el.offsetParent) continue
-    const n = clamp(Math.floor((el.clientWidth - 58) / 4), 30, 360)
-    charts[id] = { ...build(t0, t1, n), t0, t1, n, hover: charts[id]?.hover ?? null }
-    drawChart(id)
-    if (charts[id].hover != null && el.classList.contains('hov')) showTip(id, Math.min(charts[id].hover, n - 1))
+  const id = 'ch-main', el = document.getElementById(id)
+  const n = clamp(Math.floor((el.clientWidth - 58) / 4), 30, 360)
+  charts[id] = { ...METRICS[metric][1](t0, t1, n), t0, t1, n, hover: charts[id]?.hover ?? null, empty: 'Not enough history for this range yet' }
+  setSub('#perf-legend', charts[id].series.map((x) => `<span><i style="background:${x.color}"></i>${x.label}</span>`).join(''))
+  drawChart(id)
+  if (charts[id].hover != null && el.classList.contains('hov')) showTip(id, Math.min(charts[id].hover, n - 1))
+  drawMatrix(t1)
+}
+// The server's display: CPU over the last hour as a dot matrix, newest on the right
+function drawMatrix(t1) {
+  const c = $('#rk-matrix')
+  if (!c.offsetParent) return
+  const { ctx, w, h } = prepCanvas(c)
+  const pitch = 6, dot = 4
+  const cols = Math.floor((w + pitch - dot) / pitch), rows = Math.floor((h + pitch - dot) / pitch)
+  const vals = bucket(series(), 'cpu', t1 - 3600, t1, cols)
+  if (sys) vals[cols - 1] = sys.cpu
+  const [top] = PCT_TOPS.find(([t]) => t >= peakOf(vals) * 1.1) ?? [100]
+  for (let x = 0; x < cols; x++) {
+    const on = vals[x] == null ? 0 : Math.max(1, Math.round((vals[x] / top) * rows))
+    for (let y = 0; y < rows; y++) {
+      const lit = rows - y <= on
+      ctx.fillStyle = !lit ? 'rgba(255,255,255,.055)' : x === cols - 1 ? '#eafffb' : rows - y === on ? '#35d0bb' : 'rgba(53,208,187,.5)'
+      ctx.fillRect(x * pitch, y * pitch, dot, dot)
+    }
   }
-  // tile sparklines: the last hour, or from the first sample when there's less, so they fill the tile on a new install
-  const first = series()[0]?.t
-  const s1 = Math.max(t1 - 3600, first != null && t1 - first >= 120 ? first : t1 - 3600)
-  for (const [id, key, color, auto] of [['sp-cpu', 'cpu', '--s-cpu'], ['sp-mem', 'mem', '--s-mem'], ['sp-temp', 'temp', '--s-temp', true]]) {
-    const c = document.getElementById(id)
-    const n = clamp(Math.floor(c.clientWidth / 5), 20, 120)
-    const cols = bucket(series(), key, s1, t1, n)
-    const vals = cols.filter((v) => v != null)
-    const mx = vals.length ? Math.max(...vals) : 1, mn = vals.length ? Math.min(...vals) : 0
-    drawSpark(c, { cols, color: cssVar(color), lo: auto ? Math.max(0, mn - 4) : 0, top: auto ? mx + 3 : Math.max(mx * 1.25, 5) })
-  }
-  const nc = document.getElementById('sp-net')
-  const nn = clamp(Math.floor(nc.clientWidth / 5), 20, 120)
-  const rxs = bucket(series(), 'rx', s1, t1, nn), txs = bucket(series(), 'tx', s1, t1, nn)
-  drawSpark(nc, { cols: rxs, color: cssVar('--s-down'), lo: 0, top: Math.max(peakOf(rxs, txs) * 1.15, 1024),
-    more: [{ cols: txs, color: cssVar('--s-up') }] })
 }
 
 let drawQueued = false
@@ -485,38 +514,29 @@ async function loadSystem() {
 
   $('#host-name').textContent = s.host
   $('#host-os').textContent = s.os
-  $('#host-uptime').textContent = fmtUptime(s.uptime)
-  $('#foot-txt').textContent = `${features.name}${features.version ? ` ${features.version}` : ''} · ${s.host} · ${s.os}`
+  $('#foot-txt').textContent = `${features.name}${features.version ? ` ${features.version}` : ''}`
 
   const recent = series().filter((p) => p.t >= Date.now() / 1000 - histHours * 3600)
   const peak = (k) => { const v = recent.map((p) => p[k]).filter((x) => x != null); return v.length ? Math.max(...v) : null }
   const avg = (k) => { const v = recent.map((p) => p[k]).filter((x) => x != null); return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null }
   const hrs = `${histHours} h`
-  gauge($('#g-cpu'), s.cpu, levelColor(s.cpu, 60, 85, '--s-cpu'))
-  $('#t-cpu').innerHTML = `${s.cpu.toFixed(0)}<small>%</small>`
-  $('#t-cpu-cap').textContent = 'in use'
-  $('#t-cpu-badge').innerHTML = s.cpu >= 85 ? badge('bad', 'Busy') : s.cpu >= 60 ? badge('warn', 'High') : badge('good', 'Normal')
+  // readings: the number, what it means, and a warning only when there is something to say
+  const facts = (...xs) => xs.filter(Boolean).map((x) => `<span>${x}</span>`).join('')
   const cpuPeak = peak('cpu')
-  $('#t-cpu-stats').innerHTML = gStats([['Load', s.load[0].toFixed(2)], ['Threads', s.cores], [`Peak ${hrs}`, cpuPeak == null ? '–' : `${cpuPeak.toFixed(0)}%`]])
-  gauge($('#g-mem'), memPct, levelColor(memPct, 75, 90, '--s-mem'))
-  $('#t-mem').innerHTML = `${(m.used / 1024 ** 3).toFixed(1)}<small>GB</small>`
-  $('#t-mem-cap').textContent = `${memPct.toFixed(0)}% used`
-  $('#t-mem-badge').innerHTML = memPct >= 90 ? badge('bad', 'Full') : memPct >= 75 ? badge('warn', 'High') : badge('good', 'Normal')
-  $('#t-mem-stats').innerHTML = gStats([['Free', esc(fmtBytes(m.available))], ['Total', esc(fmtBytes(m.total))], ['Swap', m.swapTotal ? `${swapPct.toFixed(0)}%` : 'none']])
+  $('#t-cpu').innerHTML = `${s.cpu.toFixed(0)}<small>%</small>`
+  $('#t-cpu-badge').innerHTML = s.cpu >= 85 ? badge('bad', 'Busy') : s.cpu >= 60 ? badge('warn', 'High') : ''
+  $('#t-cpu-stats').innerHTML = facts(`Load ${s.load[0].toFixed(2)}`, `${s.cores} threads`, cpuPeak != null && `peak ${cpuPeak.toFixed(0)}% in ${hrs}`)
+  $('#t-mem').innerHTML = `${(m.used / 1024 ** 3).toFixed(1)}<small>GB<span class="of"> of ${(m.total / 1024 ** 3).toFixed(1)}</span></small>`
+  $('#t-mem-badge').innerHTML = memPct >= 90 ? badge('bad', 'Full') : memPct >= 75 ? badge('warn', 'High') : ''
+  $('#t-mem-stats').innerHTML = facts(`${memPct.toFixed(0)}% used`, `${esc(fmtBytes(m.available))} free`, !m.swapTotal ? 'no swap' : swapPct >= 90 ? `<em class="warn">swap ${swapPct.toFixed(0)}% full</em>` : `swap ${swapPct.toFixed(0)}%`)
   if (s.temp != null) {
-    // the scale runs 20–100 °C, so a cool idle processor still shows a little arc
-    gauge($('#g-temp'), ((s.temp - 20) / 80) * 100, levelColor(s.temp, 70, 85, '--s-temp'))
-    $('#t-temp').innerHTML = `${s.temp.toFixed(0)}<small>°C</small>`
-    $('#t-temp-cap').textContent = 'processor'
-    $('#t-temp-badge').innerHTML = s.temp >= 85 ? badge('bad', 'Hot') : s.temp >= 70 ? badge('warn', 'Warm') : badge('good', 'Cool')
     const tp = peak('temp'), ta = avg('temp'), tl = recent.map((p) => p.temp).filter((v) => v != null)
-    $('#t-temp-stats').innerHTML = gStats([[`Peak ${hrs}`, tp == null ? '–' : `${tp.toFixed(0)}°C`], ['Average', ta == null ? '–' : `${ta.toFixed(0)}°C`],
-      ['Lowest', tl.length ? `${Math.min(...tl).toFixed(0)}°C` : '–']])
+    $('#t-temp').innerHTML = `${s.temp.toFixed(0)}<small>°C</small>`
+    $('#t-temp-badge').innerHTML = s.temp >= 85 ? badge('bad', 'Hot') : s.temp >= 70 ? badge('warn', 'Warm') : ''
+    $('#t-temp-stats').innerHTML = tl.length ? facts(`Average ${ta.toFixed(0)}°`, `low ${Math.min(...tl).toFixed(0)}°`, `peak ${tp.toFixed(0)}° in ${hrs}`) : facts('Processor')
   } else {
-    gauge($('#g-temp'), null)
-    $('#t-temp').textContent = 'n/a'
-    $('#t-temp-cap').textContent = 'no sensor'
-    $('#t-temp-stats').innerHTML = gStats([['Sensor', 'not found']])
+    $('#t-temp').innerHTML = '<small>No sensor</small>'
+    $('#t-temp-stats').innerHTML = facts('This machine doesn’t report one')
   }
   $('#t-rx').textContent = fmtRate(rx)
   $('#t-tx').textContent = fmtRate(tx)
@@ -526,17 +546,16 @@ async function loadSystem() {
 
   $('#cpu-model').textContent = (s.cpuModel || '').replace(/\(R\)|\(TM\)|CPU /g, '').replace(/\s+/g, ' ').trim()
   const cores = s.cpus || []
-  const cpuColor = cssVar('--s-cpu')
-  $('#cores').innerHTML =
-    `<div class="bar-row"><span class="k">Total</span>${meterBar(s.cpu, level(s.cpu, 60, 85), cpuColor)}<span class="v">${s.cpu.toFixed(0)}%</span></div>` +
-    `<div class="cores-grid${cores.length > 8 ? ' many' : ''}">${cores.map((v, i) => `<div class="bar-row"><span class="k">C${i}</span>${meterBar(v, level(v, 60, 85), cpuColor)}<span class="v">${v.toFixed(0)}%</span></div>`).join('')}</div>`
-  $('#load').innerHTML = ['1 min', '5 min', '15 min'].map((k, i) => `<div class="pill"><small>Load · ${k}</small><b>${s.load[i].toFixed(2)}</b></div>`).join('') +
-    `<div class="pill"><small>Threads</small><b>${s.cores}</b></div>`
+  // up to 16 cores in a row (8 on phones), then as many even rows as it takes
+  $('#cores').style.setProperty('--n', cores.length <= 16 ? cores.length : 16)
+  $('#cores').style.setProperty('--m', Math.min(8, cores.length))
+  $('#cores').innerHTML = cores.map((v, i) => `<div class="core ${level(v, 60, 85)}"><span class="core-b"><i style="height:${clamp(v).toFixed(0)}%"></i></span><b>${v.toFixed(0)}%</b><small>${i + 1}</small></div>`).join('')
+  $('#load').innerHTML = gStats([...['1 min', '5 min', '15 min'].map((k, i) => [`Load, ${k}`, s.load[i].toFixed(2)]), ['Threads', s.cores]])
   $('#mem-total').textContent = `${fmtBytes(m.total)} RAM`
   gaugeGrid($('#storage'), [
-    { key: 'mem', label: 'Memory', pct: memPct, color: levelColor(memPct, 75, 90, '--s-mem'), sub: `${fmtBytes(m.used)} of ${fmtBytes(m.total)}`,
+    { key: 'mem', label: 'Memory', pct: memPct, color: levelColor(memPct, 75, 90, '--accent'), sub: `${fmtBytes(m.used)} of ${fmtBytes(m.total)}`,
       title: `${fmtBytes(m.available)} available of ${fmtBytes(m.total)}` },
-    { key: 'swap', label: 'Swap', pct: m.swapTotal ? swapPct : null, color: levelColor(swapPct, 60, 85, '--s-up'),
+    { key: 'swap', label: 'Swap', pct: m.swapTotal ? swapPct : null, color: levelColor(swapPct, 60, 90, '--accent'),
       sub: m.swapTotal ? `${fmtBytes(m.swapUsed)} of ${fmtBytes(m.swapTotal)}` : 'no swap' },
     ...s.disks.map((d) => {
       const pct = (d.used / d.total) * 100
@@ -559,7 +578,7 @@ function setConn(ok) {
 // the pill top right (and the dot in the phone's top bar): offline, apps that failed, or all good
 function renderStatus() {
   const failed = apps.filter((a) => a.state === 'failed').length
-  const [cls, txt] = !online ? ['off', 'Offline · retrying'] : failed ? ['off', `${failed} app${failed > 1 ? 's' : ''} failed`] : ['', 'System operational']
+  const [cls, txt] = !online ? ['off', 'Offline · retrying'] : failed ? ['off', `${failed} app${failed > 1 ? 's' : ''} failed`] : ['', 'Online']
   $('#conn').classList.toggle('off', !!cls)
   $('span', $('#conn')).textContent = txt
   $('#conn-m').classList.toggle('off', !!cls)
@@ -571,34 +590,44 @@ async function pollSystem() {
 
 function renderChips() {
   if (view !== 'overview') return setSub('#chips', '')
-  renderStrip()
+  renderRack()
   const out = []
-  // the strip shows apps, disks and uptime; chips are only for what needs attention besides
+  // the server drawing shows apps and disks; chips are only for what needs attention besides
   if (features.docker === false && features.dockerInstalled) out.push(`<a class="chip warn" href="#settings">${icon('package')}Docker isn't running</a>`)
   if (sys && sys.temp != null && sys.temp >= 75) out.push(`<span class="chip ${sys.temp >= 85 ? 'bad' : 'warn'}">${icon('temp')}<b>${sys.temp.toFixed(0)}°C</b> hot</span>`)
   return setSub('#chips', out.join(''))
 }
-function renderStrip() {
+// The server drawing: a bay per disk (empty bays get a blank), a key per app
+function renderRack() {
   if (sys) {
     $('#sp-host').textContent = sys.host
     $('#sp-os').textContent = (sys.os || '').replace(/\s*\(.*\)\s*$/, '')
-    $('#sp-up').textContent = fmtUptime(sys.uptime)
-    const worst = sys.disks.map((d) => [d, (d.used / d.total) * 100]).sort((a, b) => b[1] - a[1])[0]
-    const box = $('#sp-disk-box')
-    box.classList.toggle('warn', !!worst && worst[1] >= 85 && worst[1] < 95)
-    box.classList.toggle('bad', !!worst && worst[1] >= 95)
-    $('#sp-disk').textContent = !worst ? '–' : worst[1] >= 85 ? `${worst[0].label} ${worst[1].toFixed(0)}% full` : 'OK'
+    $('#sp-up').textContent = `up ${fmtUptime(sys.uptime)}`
+    const bays = sys.disks.map((d) => {
+      const pct = (d.used / d.total) * 100
+      return `<button class="bay ${level(pct, 85, 95)}" data-jump="storage-card" title="${esc(d.path)}: ${esc(fmtBytes(d.used))} of ${esc(fmtBytes(d.total))} used">
+        <span class="bay-h"><i class="sdot ${pct >= 95 ? 'bad' : pct >= 85 ? 'warn' : 'good'}"></i><b>${esc(d.label)}</b><span>${pct.toFixed(0)}%</span></span>
+        <span class="vu"><i style="width:${clamp(pct).toFixed(1)}%"></i></span><span class="bay-s">${esc(fmtBytes(d.total - d.used))} free</span></button>`
+    })
+    const slots = Math.max(4, bays.length + (bays.length % 2))
+    while (bays.length < slots) bays.push('<span class="bay blank" aria-hidden="true"></span>')
+    setSub('#rk-bays', bays.join(''))
   }
   const running = apps.filter((a) => a.state === 'active').length, failed = apps.filter((a) => a.state === 'failed').length
-  $('#sp-apps').innerHTML = apps.length ? `<b>${running}</b> of ${apps.length} apps running${failed ? ` · <span class="bad">${failed} failed</span>` : ''}` : 'No apps yet'
+  $('#sp-apps').innerHTML = !apps.length ? 'No apps yet' : failed ? `<b class="bad">${failed} failed</b>, ${running} of ${apps.length} running` : `<b>${running}</b> of ${apps.length} apps running`
   $('#sp-apps-dot').className = `sdot ${failed ? 'bad' : running ? 'good' : ''}`
-  $('#sp-apps-bar').style.width = `${apps.length ? (running / apps.length) * 100 : 0}%`
-  $('#sp-apps-bar').classList.toggle('bad', !!failed)
+  const lamp = { active: 'good', failed: 'bad', activating: 'warn', deactivating: 'warn' }
+  const MAX = 24, shown = apps.length > MAX ? apps.slice(0, MAX - 1) : apps
+  const keys = shown.map((a) => `<a class="key ${a.state === 'active' ? '' : 'off'}" href="#app-${esc(a.id)}" data-tip="${esc(a.name)}" aria-label="${esc(a.name)}: ${esc((STATE[a.state] || ['', a.state])[1])}">
+    <i class="sdot ${lamp[a.state] || ''}"></i>${avatar(appIcon(a.id, a.icon), 0, a.logo, a.logoLight)}</a>`)
+  if (apps.length > MAX) keys.push(`<a class="key more" href="#apps" aria-label="All apps">+${apps.length - MAX + 1}</a>`)
+  if (apps.length < MAX) keys.push(`<a class="key more" href="#store" data-tip="Add an app" aria-label="Add an app">${icon('plus', 'sm')}</a>`)
+  setSub('#rk-keys', keys.join(''))
 }
 // --------------------------------------------------------------- header ----
 const PAGES = {
   overview: ['Overview', ''], apps: ['Apps', ''], store: ['App Store', ''], actions: ['Actions', 'Services, tasks and power for the server'],
-  network: ['Network', 'Live speed, and how much went through today, this month and since Home Lab was installed'],
+  network: ['Network', 'Live speed and traffic totals'],
   logs: ['Logs', 'What the server and its services have been saying'], settings: ['Settings', 'Logins, app folders, power and security'],
 }
 function setHeader() {
@@ -608,13 +637,13 @@ function setHeader() {
   let t = title, s = sub
   if (view === 'overview') {
     t = 'Overview'
-    s = online ? 'Your home server at a glance' : '<span class="bad">Can’t reach the server.</span> Retrying every few seconds…'
+    s = online ? '' : '<span class="bad">Can’t reach the server.</span> Retrying every few seconds…'
   }
   if (view === 'apps') s = apps.length ? `${apps.length} app${apps.length > 1 ? 's' : ''} · ${apps.filter((a) => a.state === 'active').length} running` : 'Nothing installed yet'
   if (view === 'store') {
     const nApps = storeData ? storeData.apps.filter((a) => a.kind !== 'tool').length : 0
     const nTools = storeData ? storeData.apps.length - nApps : 0
-    s = storeData ? `${nApps} apps${nTools ? ` and ${nTools} media tools` : ''} you can install with one click · ${storeData.apps.filter((a) => a.installed).length} installed` : 'Loading…'
+    s = storeData ? `${nApps} apps${nTools ? ` and ${nTools} media tools` : ''} · ${storeData.apps.filter((a) => a.installed).length} installed` : 'Loading…'
   }
   $('#page-title').textContent = t
   setSub('#page-sub', s)
@@ -658,7 +687,7 @@ function renderApps() {
   const list = sortApps(apps.filter((a) => (filter === 'all' || (filter === 'active' ? a.state === 'active' : a.state !== 'active')) &&
     (!q || `${a.name} ${a.about}`.toLowerCase().includes(q))))
   if (!apps.length) {
-    setSub('#apps-list', `<div class="empty-big">${avatar('grid', 250)}<h3>No apps yet</h3><p class="muted">Install Jellyfin, qBittorrent, Nextcloud and 60+ more in one click.</p><a class="btn primary" href="#store">${icon('grid', 'sm')}Open the App Store</a></div>`)
+    setSub('#apps-list', `<div class="empty-big">${avatar('grid', 250)}<h3>No apps yet</h3><p class="muted">Jellyfin, qBittorrent, Nextcloud and the rest are in the App Store.</p><a class="btn primary" href="#store">${icon('grid', 'sm')}Open the App Store</a></div>`)
     return
   }
   const maxMem = Math.max(1, ...apps.map((a) => a.memory || 0))
@@ -825,7 +854,7 @@ function renderAppView(d) {
     $('#av-cpu-sub').textContent = `${u.cpuCores.toFixed(2)} of ${d.cores} cores`
     const [num, unit] = fmtBytes(u.mem).split(' ')
     const memShare = (u.mem / d.totalMem) * 100
-    gauge($('#g-av-mem'), memShare, cssVar('--s-mem'))
+    gauge($('#g-av-mem'), memShare, cssVar('--accent'))
     $('#av-mem').innerHTML = `${esc(num)}<small>${esc(unit)}</small>`
     $('#av-mem-cap').textContent = `${memShare.toFixed(1)}% of RAM`
     $('#av-mem-sub').textContent = u.peak ? `peak ${fmtBytes(u.peak)}` : 'memory in use'
@@ -888,15 +917,12 @@ function drawAppCharts() {
   const mtop = bytesTop(peakOf(mem) || 1024 ** 2, 1024)
   const keep = (id) => charts[id]?.hover ?? null
   charts['ch-app-cpu'] = { t0, t1, n, tstep, top, step, fmt: fmtCpu, fmtAxis: (v) => `${+v.toFixed(2)}%`, hover: keep('ch-app-cpu'), series: [{ label: 'CPU', color: cssVar('--s-cpu'), cols: cpu }] }
-  charts['ch-app-mem'] = { t0, t1, n, tstep, top: mtop, step: mtop / 4, fmt: (v) => fmtBytes(v), fmtAxis: fmtAxisBytes, hover: keep('ch-app-mem'), series: [{ label: 'RAM', color: cssVar('--s-mem'), cols: mem }] }
-  for (const id of ['ch-app-cpu', 'ch-app-mem']) {
+  charts['ch-app-mem'] = { t0, t1, n, tstep, top: mtop, step: mtop / 4, fmt: (v) => fmtBytes(v), fmtAxis: fmtAxisBytes, hover: keep('ch-app-mem'), series: [{ label: 'RAM', color: cssVar('--accent'), cols: mem }] }
+  const io = bucket(avSamples, 'io', t0, t1, n), itop = bytesTop(peakOf(io), 4096)
+  charts['ch-app-io'] = { t0, t1, n, tstep, top: itop, step: itop / 4, fmt: fmtDiskRate, fmtAxis: fmtAxisBytes, hover: keep('ch-app-io'), series: [{ label: 'Disk', color: cssVar('--accent'), cols: io }] }
+  for (const id of ['ch-app-cpu', 'ch-app-mem', 'ch-app-io']) {
     drawChart(id)
     if (charts[id].hover != null && document.getElementById(id).classList.contains('hov')) showTip(id, Math.min(charts[id].hover, n - 1))
-  }
-  for (const [id, key, color] of [['av-sp-cpu', 'cpu', '--s-cpu'], ['av-sp-mem', 'mem', '--s-mem'], ['av-sp-io', 'io', '--s-down']]) {
-    const cols = bucket(avSamples, key, t0, t1, 60)
-    const vals = cols.filter((v) => v != null)
-    drawSpark(document.getElementById(id), { cols, color: cssVar(color), lo: 0, top: Math.max((vals.length ? Math.max(...vals) : 1) * 1.25, key === 'cpu' ? 0.5 : 1024) })
   }
 }
 
@@ -948,16 +974,28 @@ function renderStore() {
   const q = storeQuery.trim().toLowerCase()
   const list = storeData.apps.filter((a) => (storeCat === 'All' || a.category === storeCat) && (storeFilter === 'all' || a.installed) &&
     (!q || `${a.name} ${a.description} ${a.category} ${a.id}`.toLowerCase().includes(q)))
-  setSub('#store-grid', list.map((a) => {
+  const item = (a, cat) => {
     const job = jobs.find((j) => j.app === a.id && j.state === 'running')
     const st = job ? `<span class="badge warn busy"><i></i>${job.action === 'extras' ? 'Applying' : JOB_VERB[job.action] || 'Working'}</span>`
       : a.installed ? badge('good', 'Installed') : a.kind === 'tool' && !a.available ? '<span class="badge plain">Not available</span>' : a.hasData ? '<span class="badge plain">Settings kept</span>' : ''
-    return `<button class="card scard" data-store-open="${esc(a.id)}">
-      <span class="scard-top">${avatar(appIcon(a.id, a.icon), hueOf(a.id), a.logo, a.logoLight)}<span class="scard-t"><b>${esc(a.name)}</b><small>${esc(a.category)}</small></span>${st}</span>
-      <span class="scard-d">${esc(a.description)}</span>
-    </button>`
-  }).join('') || `<p class="empty">No apps match “${esc(storeQuery)}”.</p>`)
+    return `<button class="sitem" data-store-open="${esc(a.id)}">${avatar(appIcon(a.id, a.icon), 0, a.logo, a.logoLight)}
+      <span class="sitem-t"><b>${esc(a.name)}</b><span class="sitem-d">${esc(a.description)}</span>${st || cat ? `<span class="sitem-m">${cat ? `<small>${esc(a.category)}</small>` : ''}${st}</span>` : ''}</span></button>`
+  }
+  if (!list.length) return setSub('#store-grid', `<p class="empty">${q ? `No apps match “${esc(storeQuery)}”` : 'Nothing installed here yet'}</p>`)
+  // searching or filtering: one list. Browsing: a front page with featured apps, then a shelf per category
+  if (q || storeFilter !== 'all') return setSub('#store-grid', `<div class="shelf-grid">${list.map((a) => item(a, true)).join('')}</div>`)
+  if (storeCat !== 'All') return setSub('#store-grid', `<div class="shelf-grid">${list.map((a) => item(a)).join('')}</div>`)
+  const pick = FEATURED.map((id) => list.find((a) => a.id === id && a.logo && !a.installed)).filter(Boolean).slice(0, 3)
+  const feat = pick.length === 3 ? `<div class="feat">${pick.map((a, i) => `<button class="feat-c${i ? '' : ' lead'}" data-store-open="${esc(a.id)}">
+      <span class="feat-t"><small>${esc(a.category)}</small><b>${esc(a.name)}</b><span>${esc(a.description)}</span>${i ? '' : '<span class="btn primary">View app</span>'}</span>
+      <img src="${esc(a.logo)}" alt="" decoding="async"></button>`).join('')}</div>` : ''
+  const order = [...SHELVES.filter((c) => counts[c]), ...cats.filter((c) => c !== 'All' && !SHELVES.includes(c))]
+  setSub('#store-grid', feat + order.map((c) => `<section class="shelf"><div class="sec-h"><h2>${esc(c)}</h2><span class="muted sm">${counts[c]}</span></div>
+    <div class="shelf-grid">${list.filter((a) => a.category === c).map((a) => item(a)).join('')}</div></section>`).join(''))
 }
+// the front page shows the first three of these that aren't installed yet
+const FEATURED = ['jellyfin', 'nextcloud', 'home-assistant', 'navidrome', 'immich', 'photoprism', 'audiobookshelf', 'uptime-kuma', 'kavita', 'n8n', 'mealie']
+const SHELVES = ['Media', 'Files & sync', 'Home automation', 'Downloads', 'Media management', 'Productivity', 'Books', 'Utilities', 'Monitoring', 'Development', 'Dashboards', 'Games', 'Network', 'Media tools']
 $('#store-search').addEventListener('input', (e) => { storeQuery = e.target.value; renderStore() })
 document.addEventListener('click', (e) => {
   const c = e.target.closest('[data-cat]')
@@ -1576,7 +1614,7 @@ function applyTheme() {
   const pref = themePref()
   const t = pref === 'system' ? (lightQuery.matches ? 'light' : 'dark') : pref
   document.documentElement.dataset.theme = t
-  $('meta[name="theme-color"]').content = t === 'light' ? '#f3f6fb' : '#0b1120'
+  $('meta[name="theme-color"]').content = t === 'light' ? '#f4f4f3' : '#0f1011'
   for (const b of $$('[data-theme-set]')) { const on = b.dataset.themeSet === pref; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)) }
   safe(redraw)
 }

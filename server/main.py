@@ -179,7 +179,7 @@ SESSION_SHORT = 12 * 3600
 SESSION_LONG = 30 * 86400
 _sessions = {}
 _sessions_lock = threading.Lock()
-PUBLIC_PATHS = {"/login", "/api/login", "/static/login.js", "/static/Inter.woff2", "/static/icons/icon-32.png", "/static/icons/icon-180.png"}
+PUBLIC_PATHS = {"/login", "/api/login", "/static/login.js", "/static/Geist.woff2", "/static/icons/icon-32.png", "/static/icons/icon-180.png"}
 APP_AGENT = re.compile(r"HomeLab(Android|Desktop)/")
 
 

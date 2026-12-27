@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a0b0f">
+<meta name="theme-color" content="#0f1011">
 <meta name="robots" content="noindex">
 <title>Sign in · Home Lab</title>
 <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/icon-32.png">
@@ -18,79 +18,77 @@
 })()
 </script>
 <style>
-@font-face { font-family: 'Inter'; src: url('/static/Inter.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
+@font-face { font-family: 'Geist'; src: url('/static/Geist.woff2') format('woff2'); font-weight: 100 900; font-display: swap; }
 :root {
-  --bg: #09090b; --card: #111114; --card-3: #1a1a1f; --line: rgba(255, 255, 255, .068); --line-2: rgba(255, 255, 255, .11);
-  --text: #ededf0; --text-2: #a1a1aa; --text-3: #7a7a85;
-  --accent: #8584ff; --accent-2: #5f5ce6; --bad: #f87171; --good: #34d399;
-  --ease: cubic-bezier(.2, .8, .2, 1);
-  color-scheme: dark;
+  --bg: #0f1011; --side: #0b0c0d; --field: #161718; --line: rgba(236, 236, 238, .08); --line-2: rgba(236, 236, 238, .16);
+  --text: #ececee; --text-2: #a5a7ab; --text-3: #888b90; --accent: #35d0bb; --bad: #f0716b; --warn: #e9b04a; --btn: #ececee; --on-btn: #131415; --btn-hover: #fff; --sw: #26282a; --knob: #d5d7da;
+  --m1: #2f3133; --m2: #212325; --m3: #191a1c; --edge: rgba(255, 255, 255, .13); --hole: #0d0e0f; --rail: #141516;
+  --ease: cubic-bezier(.22, 1, .36, 1); color-scheme: dark;
+}
+[data-theme="light"] {
+  --bg: #f4f4f3; --side: #dfe0e0; --field: #fff; --line: rgba(23, 24, 26, .09); --line-2: rgba(23, 24, 26, .2);
+  --text: #17181a; --text-2: #505357; --text-3: #6a6d72; --accent: #0b7568; --bad: #c42b2b; --warn: #96590a; --btn: #17181a; --on-btn: #fff; --btn-hover: #303236; --sw: #d5d6d6; --knob: #fff;
+  --m1: #f6f6f5; --m2: #e2e3e3; --m3: #cfd0d1; --edge: rgba(255, 255, 255, .95); --hole: #8d9093; --rail: #c6c8c9; color-scheme: light;
 }
 * { box-sizing: border-box; }
 html, body { margin: 0; min-height: 100%; }
-body {
-  min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px;
-  background: radial-gradient(900px 360px at 50% -160px, rgba(95, 92, 230, .1), transparent 70%), var(--bg);
-  color: var(--text); font: 15px/1.5 Inter, system-ui, -apple-system, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased;
-}
-main { width: 100%; max-width: 380px; }
-.card {
-  position: relative; padding: 32px 28px 24px; border-radius: 14px; border: 1px solid var(--line);
-  background: var(--card); box-shadow: 0 1px 2px rgba(0, 0, 0, .3), 0 24px 60px -30px rgba(0, 0, 0, .8);
-}
-.logo { position: relative; width: 72px; height: 72px; margin: 0 auto 16px; display: grid; place-items: center; }
-.logo svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.logo .track { fill: none; stroke: transparent; stroke-width: 3; }
-.logo .arc { fill: none; stroke: transparent; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 30 100;
-  transform: rotate(-90deg); transform-origin: 50px 50px; }
-.logo.busy .track { stroke: rgba(255, 255, 255, .06); }
-.logo.busy .arc { stroke: var(--accent); animation: spin 1s linear infinite; }
-@keyframes sweep { from { stroke-dasharray: 0 100; } }
-@keyframes spin { to { transform: rotate(270deg); } }
-.logo img { width: 52px; height: 52px; border-radius: 13px; }
-h1 { margin: 0; text-align: center; font-size: 21px; font-weight: 650; letter-spacing: -.02em; }
-.sub { margin: 4px 0 24px; text-align: center; color: var(--text-2); font-size: 14px; }
-label.f { display: block; margin-bottom: 14px; }
-label.f span { display: block; margin-bottom: 6px; color: var(--text-2); font-size: 13px; font-weight: 550; }
-input[type=text], input[type=password] {
-  width: 100%; height: 44px; padding: 0 14px; border-radius: 9px; border: 1px solid var(--line-2); background: var(--card-3);
-  color: var(--text); font: inherit; outline: none; transition: border-color .2s, box-shadow .2s;
-}
-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(133, 132, 255, .18); }
-.pw { position: relative; }
-.pw input { padding-right: 48px; }
-.eye { position: absolute; right: 4px; top: 4px; width: 38px; height: 38px; border: 0; border-radius: 9px; background: none; color: var(--text-3); cursor: pointer; display: grid; place-items: center; }
-.eye:hover { color: var(--text); background: rgba(255, 255, 255, .05); }
-.eye svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.remember { display: flex; align-items: center; gap: 10px; margin: 4px 0 20px; cursor: pointer; user-select: none; color: var(--text-2); font-size: 14px; }
+body { min-height: 100vh; min-height: 100dvh; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); background: var(--bg); color: var(--text);
+  font: 14px/20px Geist, system-ui, -apple-system, 'Segoe UI', sans-serif; -webkit-font-smoothing: antialiased; }
+main { display: grid; place-items: center; padding: 32px 24px; }
+form { width: 100%; max-width: 344px; }
+.logo { width: 48px; height: 48px; margin: 0 0 32px -4px; }
+.logo svg { display: block; width: 100%; height: 100%; }
+.logo .lamp { fill: var(--accent); }
+.logo.busy .lamp { fill: var(--warn); animation: wait 1s steps(2, jump-none) infinite; }
+@keyframes wait { to { opacity: .25; } }
+h1 { margin: 0; font-size: 32px; line-height: 1.15; font-weight: 500; }
+.sub { margin: 8px 0 32px; color: var(--text-2); font-size: 16px; line-height: 24px; }
+label.f { display: block; margin-bottom: 16px; }
+label.f > span:first-child { display: block; margin-bottom: 8px; color: var(--text-2); }
+input[type=text], input[type=password] { width: 100%; height: 48px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--line-2); background: var(--field); color: var(--text); font: inherit; font-size: 16px; outline: none; transition: border-color .15s; }
+input[type=text]:focus, input[type=password]:focus { border-color: var(--accent); outline: 1px solid var(--accent); }
+.pw { position: relative; display: block; }
+.pw input[type=text], .pw input[type=password] { padding-right: 52px; }
+.eye { position: absolute; right: 4px; top: 4px; width: 40px; height: 40px; border: 0; border-radius: 6px; background: none; color: var(--text-3); cursor: pointer; display: grid; place-items: center; }
+.eye:hover { color: var(--text); background: var(--line); }
+.eye svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round; }
+.remember { display: flex; align-items: center; gap: 12px; margin: 20px 0; cursor: pointer; user-select: none; color: var(--text-2); position: relative; }
 .remember input { position: absolute; opacity: 0; pointer-events: none; }
-.remember .sw { flex: none; width: 38px; height: 22px; border-radius: 99px; background: var(--card-3); border: 1px solid var(--line-2); position: relative; transition: background .2s, border-color .2s; }
-.remember .sw::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: var(--text-3); transition: transform .25s var(--ease), background .2s; }
-.remember input:checked + .sw { background: var(--accent-2); border-color: var(--accent-2); }
-.remember input:checked + .sw::after { transform: translateX(16px); background: #fff; }
-.remember input:focus-visible + .sw { box-shadow: 0 0 0 3px rgba(139, 138, 255, .35); }
-button.go {
-  width: 100%; height: 44px; border: 0; border-radius: 9px; cursor: pointer; font: inherit; font-weight: 600; color: #fff;
-  background: var(--accent-2); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .12);
-  transition: transform .15s, filter .2s;
-}
-button.go:hover { filter: brightness(1.08); }
-button.go:active { transform: translateY(1px); }
+.sw { flex: none; width: 36px; height: 20px; border-radius: 10px; background: var(--sw); position: relative; transition: background-color .15s; }
+.sw::after { content: ''; position: absolute; top: 3px; left: 3px; width: 14px; height: 14px; border-radius: 50%; background: var(--knob); transition: transform .18s var(--ease); }
+.remember input:checked + .sw { background: var(--accent); }
+.remember input:checked + .sw::after { transform: translateX(16px); background: var(--bg); }
+.remember input:focus-visible + .sw, .eye:focus-visible, button.go:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button.go { width: 100%; height: 48px; border: 0; border-radius: 8px; cursor: pointer; font: inherit; font-weight: 500; color: var(--on-btn); background: var(--btn); transition: background-color .15s, transform .15s var(--ease); }
+button.go:hover { background: var(--btn-hover); }
+button.go:active { transform: scale(.98); }
 button.go:disabled { opacity: .7; cursor: default; }
-.err { min-height: 20px; margin: -6px 0 12px; color: var(--bad); font-size: 13.5px; text-align: center; }
-.foot { margin-top: 18px; text-align: center; color: var(--text-3); font-size: 12.5px; }
-.shake { animation: shake .4s; }
-@keyframes shake { 20%, 60% { transform: translateX(-6px); } 40%, 80% { transform: translateX(6px); } }
-@media (prefers-reduced-motion: reduce) { .logo .arc, .shake { animation: none; } }
+.err { min-height: 20px; margin: -4px 0 12px; color: var(--bad); }
+.foot { margin: 20px 0 0; color: var(--text-3); font-size: 13px; }
+.shake { animation: shake .3s; }
+@keyframes shake { 20%, 60% { transform: translateX(-4px); } 40%, 80% { transform: translateX(4px); } }
+/* the cabinet: drawn, says nothing about the real server before you sign in */
+.cab { position: relative; overflow: hidden; background: var(--side); border-left: 1px solid var(--line); display: grid; align-items: stretch; padding: 0 clamp(32px, 7vw, 112px); }
+.posts { position: relative; padding: 0 28px; background: linear-gradient(90deg, var(--rail) 0 28px, transparent 28px calc(100% - 28px), var(--rail) calc(100% - 28px));  }
+.posts::before, .posts::after { content: ''; position: absolute; top: 0; bottom: 0; width: 8px; background: radial-gradient(circle, var(--hole) 0 2.6px, transparent 3.2px) 0 0 / 8px 20px; }
+.posts::before { left: 10px; } .posts::after { right: 10px; }
+.u { height: 84px; margin-bottom: 4px; padding: 12px 16px; display: flex; gap: 12px; border-radius: 4px; background: linear-gradient(180deg, var(--m1), var(--m2) 14%, var(--m3)); box-shadow: inset 0 1px 0 var(--edge), inset 0 -1px 0 rgba(0, 0, 0, .3), 0 6px 12px rgba(0, 0, 0, .25); }
+.u.slim { height: 40px; padding: 8px 16px; align-items: center; }
+.u.gap { background: none; box-shadow: none; }
+.v { flex: 1; background: radial-gradient(circle, var(--hole) 0 1.7px, transparent 2.2px) 0 0 / 8px 8px round; }
+.d { flex: 1; border-radius: 3px; background: linear-gradient(90deg, transparent 8px, var(--hole) 8px 13px, transparent 13px), linear-gradient(180deg, var(--m1), var(--m2)); box-shadow: inset 0 1px 0 var(--edge), 0 0 0 1px var(--hole); position: relative; }
+.d::after, .l { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
+.d::after { position: absolute; right: 10px; top: 10px; }
+.d.x::after { background: var(--hole); }
+.p { flex: 1; height: 16px; background: linear-gradient(90deg, var(--hole) 0 16px, transparent 16px) 0 0 / 22px 100%; }
+@media (max-width: 900px) { body { grid-template-columns: minmax(0, 1fr); } .cab { display: none; } }
+@media (prefers-reduced-motion: reduce) { .shake, .logo.busy .lamp { animation: none; } }
 </style>
 </head>
 <body>
 <main>
-  <form class="card" id="f" autocomplete="on" novalidate>
-    <div class="logo" id="logo" aria-hidden="true">
-      <svg viewBox="0 0 100 100"><circle class="track" cx="50" cy="50" r="47"/><circle class="arc" cx="50" cy="50" r="47" pathLength="100"/></svg>
-      <img src="/static/icons/icon-180.png" alt="">
-    </div>
+  <form id="f" autocomplete="on" novalidate>
+    <div class="logo" id="logo" aria-hidden="true"><svg viewBox="0 0 32 32"><path fill="currentColor" d="M6.5 3.5h4a1.5 1.5 0 0 1 1.5 1.5v6.5h8V5a1.5 1.5 0 0 1 1.5-1.5h4A1.5 1.5 0 0 1 27 5v22a1.5 1.5 0 0 1-1.5 1.5h-4A1.5 1.5 0 0 1 20 27v-6.5h-8V27a1.5 1.5 0 0 1-1.5 1.5h-4A1.5 1.5 0 0 1 5 27V5a1.5 1.5 0 0 1 1.5-1.5z"/><circle class="lamp" cx="16" cy="16" r="2.1"/></svg></div>
     <h1>Home Lab</h1>
     <p class="sub">Sign in to your server</p>
     <label class="f"><span>Username</span><input type="text" id="user" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required></label>
@@ -100,9 +98,29 @@ button.go:disabled { opacity: .7; cursor: default; }
     <label class="remember"><input type="checkbox" id="remember" checked><span class="sw"></span><span>Stay signed in for 30 days</span></label>
     <div class="err" id="err" role="alert"></div>
     <button class="go" id="go" type="submit">Sign in</button>
-    <p class="foot">Untick on a shared computer: you'll be signed out when the browser closes.</p>
+    <p class="foot">On a shared computer, turn this off to be signed out when the browser closes.</p>
   </form>
 </main>
+<div class="cab" aria-hidden="true" style="height:100vh;position:sticky;top:0"><div class="posts">
+  <div class="u"><i class="v"></i></div>
+  <div class="u slim"><i class="p"></i><i class="l"></i></div>
+  <div class="u"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d x"></i></div>
+  <div class="u"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i></div>
+  <div class="u slim"><i class="p"></i><i class="l"></i></div>
+  <div class="u"><i class="v"></i><i class="d"></i><i class="d"></i></div>
+  <div class="u slim gap"></div>
+  <div class="u"><i class="d"></i><i class="d"></i><i class="d x"></i><i class="d x"></i></div>
+  <div class="u"><i class="v"></i><i class="d"></i></div>
+  <div class="u slim"><i class="p"></i><i class="l"></i></div>
+  <div class="u"><i class="v"></i></div>
+  <div class="u"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i></div>
+  <div class="u"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d x"></i></div>
+  <div class="u"><i class="v"></i></div>
+  <div class="u slim"><i class="p"></i><i class="l"></i></div>
+  <div class="u"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i></div>
+  <div class="u"><i class="v"></i></div>
+  <div class="u"><i class="d"></i><i class="d"></i><i class="d x"></i><i class="d x"></i></div>
+</div></div>
 <script src="/static/login.js"></script>
 </body>
 </html>

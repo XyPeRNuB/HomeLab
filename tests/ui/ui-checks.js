@@ -20,7 +20,7 @@ async function layout(pg, where) {
     const vw = document.documentElement.clientWidth
     if (document.scrollingElement.scrollWidth > vw + 1) out.push(`page is wider than the screen (${document.scrollingElement.scrollWidth} > ${vw})`)
     const visible = (el) => { const b = el.getBoundingClientRect(); return b.width > 0 && b.height > 0 && getComputedStyle(el).visibility !== 'hidden' }
-    for (const el of document.querySelectorAll('.btn, .tabbar a, .tabbar button, .xchip, .cat, .seg button, .mbar-store, .theme-seg button')) {
+    for (const el of document.querySelectorAll('.btn, .tabbar a, .tabbar button, .xchip, .cat, .read, .bay, .seg button, .mbar-store, .theme-seg button')) {
       if (!visible(el)) continue
       if (el.scrollWidth > el.clientWidth + 1) out.push(`text spills out of "${el.textContent.trim().slice(0, 30)}" (${el.scrollWidth} > ${el.clientWidth})`)
     }
@@ -85,6 +85,31 @@ async function run(kind, opts) {
     if (!(await pg.locator('#palette').evaluate((d) => d.open))) fail(`${kind} search`, 'Ctrl+K did not open search')
     await pg.keyboard.press('Escape')
   }
+
+  // ---- overview: each reading charts itself, the chart answers to the pointer, disks and apps are links ----
+  await pg.goto(`${BASE}/#overview`); await pg.waitForTimeout(1200)
+  for (const [m, title] of [['mem', 'Memory'], ['temp', 'Temperature'], ['net', 'Network'], ['cpu', 'CPU']]) {
+    await pg.locator(`[data-metric="${m}"]`).click(); await pg.waitForTimeout(150)
+    checks++
+    if ((await pg.textContent('#perf-title')) !== title) fail(`${kind} reading ${m}`, 'the chart did not follow')
+    await layout(pg, `${kind} reading ${m}`)
+  }
+  checks++
+  const nApps = await pg.evaluate(async () => (await (await fetch('/api/apps')).json()).length)
+  if ((await pg.locator('#rk-keys .key:not(.more)').count()) !== Math.min(nApps, 24)) fail(`${kind} server drawing`, 'not one key per app')
+  if (!(await pg.locator('#rk-bays .bay:not(.blank)').count())) fail(`${kind} server drawing`, 'no disk bays')
+  if (!phone) {
+    // the hover box needs three readings; a page open for 15 s with the shortest range may not have them yet
+    await pg.locator('[data-hours="1"]').click(); await pg.waitForTimeout(400)
+    if (!(await pg.locator('#ch-main').getAttribute('class')).includes('waiting')) {
+      await pg.locator('#ch-main').hover(); await pg.waitForTimeout(150)
+      checks++
+      if (await pg.locator('#ch-main .chart-tip').isHidden()) fail(`${kind} chart`, 'no values on hover')
+    }
+  }
+  await pg.locator('#rk-keys .key').first().click(); await pg.waitForTimeout(500)
+  checks++
+  if (await pg.locator('#app-view').isHidden()) fail(`${kind} server drawing`, 'a key did not open its app')
 
   // ---- theme switch ----
   await pg.goto(`${BASE}/#settings`); await pg.waitForTimeout(1200)
