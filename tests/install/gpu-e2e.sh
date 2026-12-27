@@ -2,6 +2,7 @@
 # GPU end to end (needs a machine with /dev/dri): Home Lab in Docker-in-Docker with the GPU passed through installs
 # Jellyfin, which must get the GPU and VAAPI transcoding for what the GPU reports; then a real VAAPI transcode runs
 # inside that Jellyfin container. Nothing touches the host's own containers.
+# shellcheck disable=SC2337  # short output, the pipe never closes early
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 [ -e /dev/dri ] || { echo "SKIP gpu e2e: no /dev/dri here"; exit 0; }
@@ -27,7 +28,7 @@ for _ in $(seq 1 300); do
   st=$(api https://127.0.0.1:8443/api/jobs | python3 -c 'import json,sys; j=[x for x in json.load(sys.stdin) if x["app"]=="jellyfin"]; print(j[0]["state"] if j else "none")')
   [ "$st" = running ] || break; sleep 2
 done
-[ "$st" = done ] || fail "install: $st"
+[ "$st" = "done" ] || fail "install: $st"
 api https://127.0.0.1:8443/api/jobs | python3 -c 'import json,sys; j=json.load(sys.stdin)[0]; print("\n".join("    " + l for l in j["log"] if "GPU" in l or "Hardware" in l or "repositories" in l))'
 docker exec hl-gpu-dind docker inspect homelab-jellyfin -f '{{json .HostConfig.Devices}}' | grep -q '/dev/dri' || fail "container has no GPU"
 X=/var/lib/homelab/apps/jellyfin/config/encoding.xml
@@ -52,7 +53,7 @@ for _ in $(seq 1 300); do
   st=$(api https://127.0.0.1:8443/api/jobs | python3 -c 'import json,sys; j=[x for x in json.load(sys.stdin) if x["app"]=="jellyfin"]; print(j[0]["state"] if j else "none")')
   [ "$st" = running ] || break; sleep 2
 done
-[ "$st" = done ] || fail "update: $st"
+[ "$st" = "done" ] || fail "update: $st"
 docker exec hl-gpu-dind docker inspect homelab-jellyfin -f '{{json .HostConfig.Devices}}' | grep -q '/dev/dri' || fail "update didn't give the GPU"
 docker exec hl-gpu grep -q '<HardwareAccelerationType>vaapi</HardwareAccelerationType>' $X || fail "update didn't switch on VAAPI"
 docker exec hl-gpu grep -q '"--device"' /var/lib/homelab/store/jellyfin.json || fail "the GPU isn't saved for later updates"

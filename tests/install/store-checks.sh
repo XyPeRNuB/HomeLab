@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Runs inside the e2e container (see store-e2e.sh).
+# shellcheck disable=SC2010,SC2337  # the listed folders are plugin names from our own catalog, and short enough for a pipe
 set -euo pipefail
 B=https://127.0.0.1:8443
 fail() {

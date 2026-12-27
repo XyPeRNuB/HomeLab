@@ -79,7 +79,7 @@ wrap() { # wrap INDENT FIRST_PREFIX TEXT: text folded to the screen, later lines
   printf '%s\n' "$3" | fold -s -w $((W + 2 - $1)) | sed -e 's/ *$//' -e "1s/^/$2/" -e "2,\$s/^/$pad/" >&3
 }
 bullet() { wrap 5 "   ${k_acc}•${k_off} " "$1"; }
-rule() { local n=${1:-$W} i=0 l=""; while [ "$i" -lt "$n" ]; do l+="─"; i=$((i + 1)); done; printf '%s' "$l"; }  # counts, not bytes
+rule() { local n=$W i=0 l=""; while [ "$i" -lt "$n" ]; do l+="─"; i=$((i + 1)); done; printf '%s' "$l"; }  # counts, not bytes
 
 stop_spin() {
   if [ -n "$SPIN_PID" ]; then
